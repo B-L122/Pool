@@ -128,6 +128,7 @@ export const buildLeaderboard = (
     credit(winners.half, "half", game.week);
     credit(winners.final, "final", game.week);
   }
+  // Most wins first; ties go to more final wins, then name.
   return [...rows.values()].toSorted(
     (a, b) =>
       b.total - a.total || b.final - a.final || a.name.localeCompare(b.name)

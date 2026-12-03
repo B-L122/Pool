@@ -127,6 +127,12 @@ export const LeaderboardPanel = ({
                   <span className="text-pool-final" title="Final wins">
                     {row.final}F
                   </span>
+                  <span
+                    className="text-pool-text min-w-[2.5ch] text-right font-semibold"
+                    title="Total wins"
+                  >
+                    {row.total}
+                  </span>
                 </span>
               </button>
             </li>
