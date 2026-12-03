@@ -149,6 +149,25 @@
   --sidebar-ring: oklch(0.62 0.204 266.8);
 }
 
+/* ---- Night-game scoreboard palette ----
+ * The pool board is always dark: a stadium at night, not a document. These
+ * tokens are used through the `pool-*` utilities mapped below.
+ */
+:root {
+  --pool-bg: oklch(0.17 0.015 155);
+  --pool-surface: oklch(0.215 0.018 155);
+  --pool-surface-2: oklch(0.255 0.02 155);
+  --pool-line: oklch(0.32 0.022 155);
+  --pool-text: oklch(0.95 0.008 155);
+  --pool-muted: oklch(0.7 0.025 155);
+  --pool-digit: oklch(0.12 0.01 155);
+  --pool-half: oklch(0.82 0.15 78);
+  --pool-half-ink: oklch(0.28 0.06 70);
+  --pool-final: oklch(0.8 0.17 135);
+  --pool-final-ink: oklch(0.25 0.07 135);
+  --pool-match: oklch(0.74 0.13 250);
+}
+
 /* ---- Map tokens into the Tailwind theme ----
  * This is what makes utilities like bg-primary, text-foreground,
  * border-border, font-sans, rounded-lg, etc. resolve to the values above.
@@ -192,6 +211,19 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+
+  --color-pool-bg: var(--pool-bg);
+  --color-pool-surface: var(--pool-surface);
+  --color-pool-surface-2: var(--pool-surface-2);
+  --color-pool-line: var(--pool-line);
+  --color-pool-text: var(--pool-text);
+  --color-pool-muted: var(--pool-muted);
+  --color-pool-digit: var(--pool-digit);
+  --color-pool-half: var(--pool-half);
+  --color-pool-half-ink: var(--pool-half-ink);
+  --color-pool-final: var(--pool-final);
+  --color-pool-final-ink: var(--pool-final-ink);
+  --color-pool-match: var(--pool-match);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

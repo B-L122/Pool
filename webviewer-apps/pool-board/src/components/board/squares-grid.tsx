@@ -1,0 +1,137 @@
+import type { Entrant, Game, GameWinners, Square } from "@/lib/pool";
+import { squareKey, teamNickname } from "@/lib/pool";
+import { cn } from "@/lib/utils";
+
+const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+interface SquaresGridProps {
+  game: Game;
+  squares: Square[];
+  entrantsById: Map<number, Entrant>;
+  winners: GameWinners;
+  selectedSquareId: number | undefined;
+  searchTerm: string;
+  onSelect: (square: Square) => void;
+}
+
+const cellTone = (isHalf: boolean, isFinal: boolean): string => {
+  if (isHalf && isFinal) {
+    return "border-pool-final text-pool-final-ink bg-[linear-gradient(135deg,var(--pool-half)_50%,var(--pool-final)_50%)]";
+  }
+  if (isFinal) {
+    return "border-pool-final bg-pool-final text-pool-final-ink";
+  }
+  if (isHalf) {
+    return "border-pool-half bg-pool-half text-pool-half-ink";
+  }
+  return "border-pool-line bg-pool-surface text-pool-text/85 hover:border-pool-muted hover:bg-pool-surface-2";
+};
+
+const winLabel = (isHalf: boolean, isFinal: boolean): string => {
+  if (isHalf && isFinal) {
+    return ", halftime and final winner";
+  }
+  if (isFinal) {
+    return ", final winner";
+  }
+  if (isHalf) {
+    return ", halftime winner";
+  }
+  return "";
+};
+
+export const SquaresGrid = ({
+  game,
+  squares,
+  entrantsById,
+  winners,
+  selectedSquareId,
+  searchTerm,
+  onSelect,
+}: SquaresGridProps) => {
+  const byKey = new Map(
+    squares.map((square) => [
+      squareKey(square.awayDigit, square.homeDigit),
+      square,
+    ])
+  );
+  const term = searchTerm.trim().toLowerCase();
+
+  return (
+    <div className="flex gap-2">
+      <div className="text-pool-muted flex w-4 items-center justify-center">
+        <span className="rotate-180 text-[10px] font-medium tracking-wider whitespace-nowrap uppercase [writing-mode:vertical-rl]">
+          {teamNickname(game.home)} last digit
+        </span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-pool-muted mb-1 text-center text-[10px] font-medium tracking-wider uppercase">
+          {teamNickname(game.away)} last digit
+        </div>
+        <section
+          aria-label={`Squares for week ${game.week}`}
+          className="grid grid-cols-[1.25rem_repeat(10,minmax(0,1fr))] gap-1"
+        >
+          <div className="contents">
+            <div aria-hidden />
+            {DIGITS.map((digit) => (
+              <div
+                className="text-pool-text text-center font-mono text-sm font-semibold"
+                key={digit}
+              >
+                {digit}
+              </div>
+            ))}
+          </div>
+          {DIGITS.map((homeDigit) => (
+            <div className="contents" key={homeDigit}>
+              <div
+                aria-hidden
+                className="text-pool-text flex items-center justify-center font-mono text-sm font-semibold"
+              >
+                {homeDigit}
+              </div>
+              {DIGITS.map((awayDigit) => {
+                const square = byKey.get(squareKey(awayDigit, homeDigit));
+                if (!square) {
+                  return (
+                    <div
+                      aria-hidden
+                      className="border-pool-line rounded-md border border-dashed"
+                      key={awayDigit}
+                    />
+                  );
+                }
+                const name =
+                  entrantsById.get(square.entrantId)?.name ?? "Unassigned";
+                const isHalf = winners.half?.id === square.id;
+                const isFinal = winners.final?.id === square.id;
+                const isMatch =
+                  term !== "" && name.toLowerCase().includes(term);
+                const isSelected = selectedSquareId === square.id;
+                return (
+                  <button
+                    aria-label={`${name}, away ${awayDigit}, home ${homeDigit}${winLabel(isHalf, isFinal)}`}
+                    aria-pressed={isSelected}
+                    key={awayDigit}
+                    className={cn(
+                      "flex h-11 min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center text-[10px] leading-tight font-medium break-words transition",
+                      cellTone(isHalf, isFinal),
+                      isMatch && "ring-pool-match ring-2",
+                      isSelected && "ring-pool-text ring-2"
+                    )}
+                    onClick={() => onSelect(square)}
+                    title={`${name} · ${awayDigit}–${homeDigit}`}
+                    type="button"
+                  >
+                    <span className="line-clamp-2">{name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+};

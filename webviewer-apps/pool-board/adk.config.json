@@ -6,7 +6,20 @@
     "clientSuffix": "Layout",
     "validator": "zod/v4",
     "webviewerScriptName": "ADK_execute_data_api",
-    "layouts": [],
+    "layouts": [
+      {
+        "layoutName": "API_Entrant",
+        "schemaName": "Entrant"
+      },
+      {
+        "layoutName": "API_Game",
+        "schemaName": "Game"
+      },
+      {
+        "layoutName": "API_Square",
+        "schemaName": "Square"
+      }
+    ],
     "fileName": "Pool"
   }
 }

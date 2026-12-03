@@ -2,7 +2,7 @@
 	"version": 1,
 	"files": {
 		"Pool": {
-			"target": "/Users/bl/Library/CloudStorage/OneDrive-Personal/Documents/Claude Info/ADK/Pool/Pool.fmp12"
+			"target": "fmnet://localhost/Pool"
 		}
 	},
 	"apps": {
