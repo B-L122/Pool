@@ -1,5 +1,14 @@
 {
 	"version": 1,
-	"files": {},
-	"apps": {}
+	"files": {
+		"Pool": {
+			"target": "/Users/bl/Library/CloudStorage/OneDrive-Personal/Documents/Claude Info/ADK/Pool/Pool.fmp12"
+		}
+	},
+	"apps": {
+		"pool-board": {
+			"path": "webviewer-apps/pool-board",
+			"file": "Pool"
+		}
+	}
 }
