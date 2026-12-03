@@ -61,12 +61,12 @@ export const SquaresGrid = ({
     <div className="flex gap-2">
       <div className="text-pool-muted flex w-4 items-center justify-center">
         <span className="rotate-180 text-[10px] font-medium tracking-wider whitespace-nowrap uppercase [writing-mode:vertical-rl]">
-          {teamNickname(game.home)} last digit
+          {teamNickname(game.away)} last digit
         </span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-pool-muted mb-1 text-center text-[10px] font-medium tracking-wider uppercase">
-          {teamNickname(game.away)} last digit
+          {teamNickname(game.home)} last digit
         </div>
         <section
           aria-label={`Squares for week ${game.week}`}
@@ -83,15 +83,15 @@ export const SquaresGrid = ({
               </div>
             ))}
           </div>
-          {axes.rows.map((homeDigit, row) => (
+          {axes.rows.map((awayDigit, row) => (
             <div className="contents" key={row}>
               <div
                 aria-hidden
                 className="text-pool-text flex items-center justify-center font-mono text-sm font-semibold"
               >
-                {homeDigit}
+                {awayDigit}
               </div>
-              {axes.columns.map((awayDigit, column) => {
+              {axes.columns.map((homeDigit, column) => {
                 const square = byKey.get(squareKey(awayDigit, homeDigit));
                 if (!square) {
                   return (

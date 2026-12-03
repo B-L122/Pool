@@ -100,12 +100,8 @@ const Board = ({ data }: { data: PoolData }) => {
 
   const gameSquares = squaresByGame.get(game.id) ?? [];
   const winners = findWinners(game, gameSquares);
-  // Names stay where they sat in the first game; the header digits move.
-  const [referenceGame] = games;
-  const axes = boardAxes(
-    referenceGame ? (squaresByGame.get(referenceGame.id) ?? []) : [],
-    gameSquares
-  );
+  // Names stay where their Entrant ID puts them; the header digits move.
+  const axes = boardAxes(gameSquares);
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
       ? undefined

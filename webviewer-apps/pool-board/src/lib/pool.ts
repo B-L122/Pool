@@ -87,11 +87,22 @@ export const findWinners = (game: Game, squares: Square[]): GameWinners => {
 export const defaultGame = (games: Game[]): Game | undefined =>
   games.find((game) => gameStatus(game) !== "final") ?? games.at(-1);
 
-/** The digit shown on each column (away) and row (home) header of a board. */
+/**
+ * The digit shown on each header of a board: `rows` down the side are the away
+ * team's digits, `columns` across the top are the home team's.
+ */
 export interface BoardAxes {
   columns: number[];
   rows: number[];
 }
+
+/** Entrant IDs fill the board ten to a row: 1-10, 11-20, ... 91-100. */
+export const entrantCell = (
+  entrantId: number
+): { row: number; column: number } => ({
+  column: (entrantId - 1) % DIGIT_BASE,
+  row: Math.floor((entrantId - 1) / DIGIT_BASE),
+});
 
 const IN_ORDER: number[] = Array.from({ length: DIGIT_BASE }, (_, i) => i);
 
@@ -116,28 +127,20 @@ const isEveryDigitOnce = (digits: (number | undefined)[]): boolean =>
   digits.every((digit) => digit !== undefined && digit >= 0 && digit < 10);
 
 /**
- * Keeps each name in the cell it held in the reference (first) game and moves
- * the header digits instead. A column is the group of entrants who shared an
- * away digit in the reference game; its header this week is the away digit
- * that group holds now. Squares are still placed by their own digits, so a
- * swapped square lands in the right cell even if it breaks the pattern. If a
- * week's digits do not form whole rows and columns, headers fall back to 0-9.
+ * Keeps each name in the cell its Entrant ID gives it (see `entrantCell`) and
+ * moves the header digits instead. Each row's header is the away digit its
+ * entrants hold this week, each column's the home digit. Squares are still
+ * placed by their own digits, so a swapped square lands in the right cell even
+ * if it breaks the pattern. If a week's digits do not form whole rows and
+ * columns, headers fall back to 0-9.
  */
-export const boardAxes = (
-  referenceSquares: Square[],
-  squares: Square[]
-): BoardAxes => {
-  const reference = new Map(
-    referenceSquares.map((square) => [square.entrantId, square])
-  );
+export const boardAxes = (squares: Square[]): BoardAxes => {
   const columnDigits: number[][] = IN_ORDER.map(() => []);
   const rowDigits: number[][] = IN_ORDER.map(() => []);
   for (const square of squares) {
-    const home = reference.get(square.entrantId);
-    if (home) {
-      columnDigits[home.awayDigit]?.push(square.awayDigit);
-      rowDigits[home.homeDigit]?.push(square.homeDigit);
-    }
+    const { row, column } = entrantCell(square.entrantId);
+    rowDigits[row]?.push(square.awayDigit);
+    columnDigits[column]?.push(square.homeDigit);
   }
   const columns = columnDigits.map(mostCommon);
   const rows = rowDigits.map(mostCommon);
