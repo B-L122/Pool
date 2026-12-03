@@ -87,6 +87,66 @@ export const findWinners = (game: Game, squares: Square[]): GameWinners => {
 export const defaultGame = (games: Game[]): Game | undefined =>
   games.find((game) => gameStatus(game) !== "final") ?? games.at(-1);
 
+/** The digit shown on each column (away) and row (home) header of a board. */
+export interface BoardAxes {
+  columns: number[];
+  rows: number[];
+}
+
+const IN_ORDER: number[] = Array.from({ length: DIGIT_BASE }, (_, i) => i);
+
+const mostCommon = (values: number[]): number | undefined => {
+  const counts = new Map<number, number>();
+  let best: number | undefined;
+  let bestCount = 0;
+  for (const value of values) {
+    const count = (counts.get(value) ?? 0) + 1;
+    counts.set(value, count);
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
+};
+
+const isEveryDigitOnce = (digits: (number | undefined)[]): boolean =>
+  digits.length === DIGIT_BASE &&
+  new Set(digits).size === DIGIT_BASE &&
+  digits.every((digit) => digit !== undefined && digit >= 0 && digit < 10);
+
+/**
+ * Keeps each name in the cell it held in the reference (first) game and moves
+ * the header digits instead. A column is the group of entrants who shared an
+ * away digit in the reference game; its header this week is the away digit
+ * that group holds now. Squares are still placed by their own digits, so a
+ * swapped square lands in the right cell even if it breaks the pattern. If a
+ * week's digits do not form whole rows and columns, headers fall back to 0-9.
+ */
+export const boardAxes = (
+  referenceSquares: Square[],
+  squares: Square[]
+): BoardAxes => {
+  const reference = new Map(
+    referenceSquares.map((square) => [square.entrantId, square])
+  );
+  const columnDigits: number[][] = IN_ORDER.map(() => []);
+  const rowDigits: number[][] = IN_ORDER.map(() => []);
+  for (const square of squares) {
+    const home = reference.get(square.entrantId);
+    if (home) {
+      columnDigits[home.awayDigit]?.push(square.awayDigit);
+      rowDigits[home.homeDigit]?.push(square.homeDigit);
+    }
+  }
+  const columns = columnDigits.map(mostCommon);
+  const rows = rowDigits.map(mostCommon);
+  return {
+    columns: isEveryDigitOnce(columns) ? (columns as number[]) : IN_ORDER,
+    rows: isEveryDigitOnce(rows) ? (rows as number[]) : IN_ORDER,
+  };
+};
+
 export interface LeaderRow {
   entrantId: number;
   name: string;

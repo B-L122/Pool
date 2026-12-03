@@ -11,7 +11,12 @@ import {
 import { SquaresGrid } from "@/components/board/squares-grid";
 import { WeekStrip } from "@/components/board/week-strip";
 import type { Entrant, Game, ScoreField, Square } from "@/lib/pool";
-import { buildLeaderboard, defaultGame, findWinners } from "@/lib/pool";
+import {
+  boardAxes,
+  buildLeaderboard,
+  defaultGame,
+  findWinners,
+} from "@/lib/pool";
 import type { PoolData } from "@/lib/pool-data";
 import { usePoolData, useSaveScore, useSwapSquares } from "@/lib/pool-data";
 
@@ -95,6 +100,12 @@ const Board = ({ data }: { data: PoolData }) => {
 
   const gameSquares = squaresByGame.get(game.id) ?? [];
   const winners = findWinners(game, gameSquares);
+  // Names stay where they sat in the first game; the header digits move.
+  const [referenceGame] = games;
+  const axes = boardAxes(
+    referenceGame ? (squaresByGame.get(referenceGame.id) ?? []) : [],
+    gameSquares
+  );
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
       ? undefined
@@ -164,6 +175,7 @@ const Board = ({ data }: { data: PoolData }) => {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <SquaresGrid
+          axes={axes}
           entrantsById={entrantsById}
           game={game}
           onSelect={(square) => {

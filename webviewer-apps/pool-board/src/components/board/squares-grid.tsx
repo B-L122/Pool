@@ -1,10 +1,9 @@
-import type { Entrant, Game, GameWinners, Square } from "@/lib/pool";
+import type { BoardAxes, Entrant, Game, GameWinners, Square } from "@/lib/pool";
 import { squareKey, teamNickname } from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
-const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
-
 interface SquaresGridProps {
+  axes: BoardAxes;
   game: Game;
   squares: Square[];
   entrantsById: Map<number, Entrant>;
@@ -41,6 +40,7 @@ const winLabel = (isHalf: boolean, isFinal: boolean): string => {
 };
 
 export const SquaresGrid = ({
+  axes,
   game,
   squares,
   entrantsById,
@@ -74,31 +74,31 @@ export const SquaresGrid = ({
         >
           <div className="contents">
             <div aria-hidden />
-            {DIGITS.map((digit) => (
+            {axes.columns.map((digit, column) => (
               <div
                 className="text-pool-text text-center font-mono text-sm font-semibold"
-                key={digit}
+                key={column}
               >
                 {digit}
               </div>
             ))}
           </div>
-          {DIGITS.map((homeDigit) => (
-            <div className="contents" key={homeDigit}>
+          {axes.rows.map((homeDigit, row) => (
+            <div className="contents" key={row}>
               <div
                 aria-hidden
                 className="text-pool-text flex items-center justify-center font-mono text-sm font-semibold"
               >
                 {homeDigit}
               </div>
-              {DIGITS.map((awayDigit) => {
+              {axes.columns.map((awayDigit, column) => {
                 const square = byKey.get(squareKey(awayDigit, homeDigit));
                 if (!square) {
                   return (
                     <div
                       aria-hidden
                       className="border-pool-line rounded-md border border-dashed"
-                      key={awayDigit}
+                      key={column}
                     />
                   );
                 }
@@ -113,7 +113,7 @@ export const SquaresGrid = ({
                   <button
                     aria-label={`${name}, away ${awayDigit}, home ${homeDigit}${winLabel(isHalf, isFinal)}`}
                     aria-pressed={isSelected}
-                    key={awayDigit}
+                    key={column}
                     className={cn(
                       "flex h-11 min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center text-[10px] leading-tight font-medium break-words transition",
                       cellTone(isHalf, isFinal),
