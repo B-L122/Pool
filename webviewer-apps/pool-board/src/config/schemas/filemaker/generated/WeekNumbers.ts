@@ -9,6 +9,8 @@ import { z } from "zod/v4";
 export const ZWeekNumbers = z.object({
     "ID": z.union([z.string(), z.number()]),
     "Week": z.union([z.string(), z.number()]),
+    "Game_WeekNumbers::Team_Away": z.string(),
+    "Game_WeekNumbers::Team_Home": z.string(),
     "Home_1": z.union([z.string(), z.number()]),
     "Home_2": z.union([z.string(), z.number()]),
     "Home_3": z.union([z.string(), z.number()]),
