@@ -12,13 +12,13 @@ import { SquaresGrid } from "@/components/board/squares-grid";
 import { WeekStrip } from "@/components/board/week-strip";
 import type { Entrant, Game, ScoreField, Square } from "@/lib/pool";
 import {
-  boardAxes,
   buildLeaderboard,
   defaultGame,
   findWinners,
+  weekAxes,
 } from "@/lib/pool";
 import type { PoolData } from "@/lib/pool-data";
-import { usePoolData, useSaveScore, useSwapSquares } from "@/lib/pool-data";
+import { usePoolData, useSaveScore } from "@/lib/pool-data";
 
 // The layout ADK created for this app holds one web viewer, and it is named
 // `web`. FileMaker returns every fmFetch callback to the viewer object of this
@@ -44,14 +44,13 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
 );
 
 const Board = ({ data }: { data: PoolData }) => {
-  const { entrants, games, squares } = data;
+  const { entrants, games, squares, weekNumbers } = data;
   const [selectedGameId, setSelectedGameId] = useState<number | undefined>();
   const [selectedEntrantId, setSelectedEntrantId] = useState<
     number | undefined
   >();
   const [searchTerm, setSearchTerm] = useState("");
   const saveScore = useSaveScore();
-  const swapSquares = useSwapSquares();
 
   const entrantsById = useMemo(
     () => new Map(entrants.map((entrant) => [entrant.id, entrant])),
@@ -100,8 +99,12 @@ const Board = ({ data }: { data: PoolData }) => {
 
   const gameSquares = squaresByGame.get(game.id) ?? [];
   const winners = findWinners(game, gameSquares);
-  // Names stay where their Entrant ID puts them; the header digits move.
-  const axes = boardAxes(gameSquares);
+  // Names stay where their Entrant ID puts them; the header digits move, and
+  // come from the WeekNumbers table when the week has a row there.
+  const axes = weekAxes(
+    weekNumbers.find((item) => item.week === game.week),
+    gameSquares
+  );
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
       ? undefined
@@ -112,15 +115,6 @@ const Board = ({ data }: { data: PoolData }) => {
 
   const onSaveScore = (field: ScoreField, value: number | null) =>
     saveScore.mutate({ field, game, value });
-
-  const onSwap = (otherEntrantId: number) => {
-    const other = gameSquares.find(
-      (square) => square.entrantId === otherEntrantId
-    );
-    if (selectedSquare && other) {
-      swapSquares.mutate({ first: selectedSquare, second: other });
-    }
-  };
 
   const selectGame = (next: Game) => setSelectedGameId(next.id);
 
@@ -174,10 +168,7 @@ const Board = ({ data }: { data: PoolData }) => {
           axes={axes}
           entrantsById={entrantsById}
           game={game}
-          onSelect={(square) => {
-            setSelectedEntrantId(square.entrantId);
-            swapSquares.reset();
-          }}
+          onSelect={(square) => setSelectedEntrantId(square.entrantId)}
           searchTerm={searchTerm}
           selectedSquareId={selectedSquare?.id}
           squares={gameSquares}
@@ -192,20 +183,12 @@ const Board = ({ data }: { data: PoolData }) => {
           {selectedEntrant ? (
             <EntrantPanel
               entrant={selectedEntrant}
-              entrants={entrants}
               games={games}
-              isSwapping={swapSquares.isPending}
               key={selectedEntrant.id}
               onClose={() => setSelectedEntrantId(undefined)}
               onSelectWeek={selectGame}
-              onSwap={onSwap}
               selectedGame={game}
               squaresByGame={squaresByGame}
-              swapError={
-                swapSquares.isError
-                  ? `Swap failed: ${errorMessage(swapSquares.error)}`
-                  : undefined
-              }
             />
           ) : null}
           <LeaderboardPanel

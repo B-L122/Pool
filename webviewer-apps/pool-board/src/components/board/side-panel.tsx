@@ -157,11 +157,7 @@ interface EntrantPanelProps {
   selectedGame: Game;
   games: Game[];
   squaresByGame: Map<number, Square[]>;
-  entrants: Entrant[];
-  isSwapping: boolean;
-  swapError: string | undefined;
   onSelectWeek: (game: Game) => void;
-  onSwap: (otherEntrantId: number) => void;
   onClose: () => void;
 }
 
@@ -170,20 +166,12 @@ export const EntrantPanel = ({
   selectedGame,
   games,
   squaresByGame,
-  entrants,
-  isSwapping,
-  swapError,
   onSelectWeek,
-  onSwap,
   onClose,
 }: EntrantPanelProps) => {
-  const [swapWith, setSwapWith] = useState("");
   const thisWeek = squaresByGame
     .get(selectedGame.id)
     ?.find((square) => square.entrantId === entrant.id);
-  const others = entrants
-    .filter((item) => item.id !== entrant.id)
-    .toSorted((a, b) => a.name.localeCompare(b.name));
 
   return (
     <Panel title="Entrant">
@@ -246,48 +234,6 @@ export const EntrantPanel = ({
           );
         })}
       </ul>
-
-      {thisWeek ? (
-        <form
-          className="border-pool-line mt-3 flex flex-col gap-2 border-t pt-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (swapWith) {
-              onSwap(Number(swapWith));
-              setSwapWith("");
-            }
-          }}
-        >
-          <label className="text-pool-muted text-xs" htmlFor="swap-entrant">
-            Swap week {selectedGame.week} square with
-          </label>
-          <div className="flex gap-2">
-            <select
-              className="bg-pool-digit border-pool-line text-pool-text min-w-0 flex-1 rounded-md border px-2 py-1.5 text-xs"
-              id="swap-entrant"
-              onChange={(event) => setSwapWith(event.target.value)}
-              value={swapWith}
-            >
-              <option value="">Choose an entrant</option>
-              {others.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-            <button
-              className="bg-pool-text text-pool-bg rounded-md px-3 text-xs font-semibold disabled:opacity-50"
-              disabled={!swapWith || isSwapping}
-              type="submit"
-            >
-              {isSwapping ? "Swapping…" : "Swap"}
-            </button>
-          </div>
-          {swapError ? (
-            <p className="text-destructive text-xs">{swapError}</p>
-          ) : null}
-        </form>
-      ) : null}
     </Panel>
   );
 };

@@ -6,15 +6,18 @@ import {
   EntrantLayout,
   GameLayout,
   SquareLayout,
+  WeekNumbersLayout,
 } from "@/config/schemas/filemaker/client";
 
-import type { Entrant, Game, ScoreField, Square } from "./pool";
+import type { Entrant, Game, ScoreField, Square, WeekNumbers } from "./pool";
 import { toNumberOrNull } from "./pool";
 
 // A season is 100 entrants x 18 games; these caps leave plenty of headroom.
 const ENTRANT_LIMIT = 500;
 const GAME_LIMIT = 100;
 const SQUARE_LIMIT = 5000;
+const WEEK_LIMIT = 100;
+const DIGIT_POSITIONS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 const POOL_KEY = ["pool"] as const;
 
@@ -22,16 +25,18 @@ export interface PoolData {
   entrants: Entrant[];
   games: Game[];
   squares: Square[];
+  weekNumbers: WeekNumbers[];
 }
 
 const loadPool = async (): Promise<PoolData> => {
-  const [entrantRes, gameRes, squareRes] = await Promise.all([
+  const [entrantRes, gameRes, squareRes, weekRes] = await Promise.all([
     EntrantLayout.list({ limit: ENTRANT_LIMIT }),
     GameLayout.list({
       limit: GAME_LIMIT,
       sort: [{ fieldName: "Week", sortOrder: "ascend" }],
     }),
     SquareLayout.list({ limit: SQUARE_LIMIT }),
+    WeekNumbersLayout.list({ limit: WEEK_LIMIT }),
   ]);
 
   const entrants = entrantRes.data.map(({ fieldData }) => ({
@@ -61,7 +66,16 @@ const loadPool = async (): Promise<PoolData> => {
     recordId: Number(recordId),
   }));
 
-  return { entrants, games, squares };
+  const weekNumbers = weekRes.data.map(({ fieldData }) => {
+    const fields = fieldData as Record<string, unknown>;
+    return {
+      away: DIGIT_POSITIONS.map((i) => Number(fields[`Away_${i}`])),
+      home: DIGIT_POSITIONS.map((i) => Number(fields[`Home_${i}`])),
+      week: Number(fieldData.Week),
+    };
+  });
+
+  return { entrants, games, squares, weekNumbers };
 };
 
 export const usePoolData = () =>
@@ -107,43 +121,6 @@ export const useSaveScore = () => {
         });
       }
       return { previous };
-    },
-  });
-};
-
-interface SwapInput {
-  first: Square;
-  second: Square;
-}
-
-/**
- * Swaps the entrants on two squares of the same game, so every entrant still
- * holds exactly one square that week. The Data API is not transactional, so a
- * failure after the first write is put right by writing it back.
- */
-export const useSwapSquares = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ first, second }: SwapInput) => {
-      await SquareLayout.update({
-        fieldData: { ID_Entrant: second.entrantId },
-        recordId: first.recordId,
-      });
-      try {
-        await SquareLayout.update({
-          fieldData: { ID_Entrant: first.entrantId },
-          recordId: second.recordId,
-        });
-      } catch (error) {
-        await SquareLayout.update({
-          fieldData: { ID_Entrant: first.entrantId },
-          recordId: first.recordId,
-        });
-        throw error;
-      }
-    },
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: POOL_KEY });
     },
   });
 };

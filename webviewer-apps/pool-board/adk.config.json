@@ -18,6 +18,10 @@
       {
         "layoutName": "API_Square",
         "schemaName": "Square"
+      },
+      {
+        "layoutName": "API_WeekNumbers",
+        "schemaName": "WeekNumbers"
       }
     ],
     "fileName": "Pool"
