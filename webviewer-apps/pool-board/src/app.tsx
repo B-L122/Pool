@@ -2,6 +2,7 @@ import { globalSettings } from "@adk/fmdapi";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { PoolPicker } from "@/components/board/pool-picker";
 import { Scoreboard } from "@/components/board/scoreboard";
 import {
   EntrantPanel,
@@ -10,7 +11,7 @@ import {
 } from "@/components/board/side-panel";
 import { SquaresGrid } from "@/components/board/squares-grid";
 import { WeekStrip } from "@/components/board/week-strip";
-import type { Entrant, Game, ScoreField, Square } from "@/lib/pool";
+import type { Entrant, Game, Pool, ScoreField, Square } from "@/lib/pool";
 import {
   buildLeaderboard,
   defaultGame,
@@ -18,7 +19,7 @@ import {
   weekAxes,
 } from "@/lib/pool";
 import type { PoolData } from "@/lib/pool-data";
-import { usePoolData, useSaveScore } from "@/lib/pool-data";
+import { usePoolData, usePools, useSaveScore } from "@/lib/pool-data";
 
 // The layout ADK created for this app holds one web viewer, and it is named
 // `web`. FileMaker returns every fmFetch callback to the viewer object of this
@@ -43,14 +44,59 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
   </main>
 );
 
-const Board = ({ data }: { data: PoolData }) => {
+const SELECTED_POOL_STORAGE_KEY = "pool-board:selected-pool";
+
+// The web viewer may refuse storage; the board then just opens the newest pool.
+const readStoredPoolId = (): string | undefined => {
+  try {
+    return localStorage.getItem(SELECTED_POOL_STORAGE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const storePoolId = (poolId: string) => {
+  try {
+    localStorage.setItem(SELECTED_POOL_STORAGE_KEY, poolId);
+  } catch {
+    // Remembering the pool is a convenience only.
+  }
+};
+
+interface BoardProps {
+  data: PoolData;
+  pool: Pool;
+  picker: React.ReactNode;
+}
+
+const PoolHeader = ({
+  pool,
+  subtitle,
+  children,
+}: {
+  pool: Pool;
+  subtitle: string;
+  children: React.ReactNode;
+}) => (
+  <header className="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 className="text-lg font-semibold tracking-tight">
+        {pool.name || "Untitled pool"}
+      </h1>
+      <p className="text-pool-muted text-xs">{subtitle}</p>
+    </div>
+    <div className="flex flex-wrap items-center gap-2">{children}</div>
+  </header>
+);
+
+const Board = ({ data, pool, picker }: BoardProps) => {
   const { entrants, games, squares, weekNumbers } = data;
   const [selectedGameId, setSelectedGameId] = useState<number | undefined>();
   const [selectedEntrantId, setSelectedEntrantId] = useState<
     number | undefined
   >();
   const [searchTerm, setSearchTerm] = useState("");
-  const saveScore = useSaveScore();
+  const saveScore = useSaveScore(pool.id);
 
   const entrantsById = useMemo(
     () => new Map(entrants.map((entrant) => [entrant.id, entrant])),
@@ -89,11 +135,22 @@ const Board = ({ data }: { data: PoolData }) => {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [games, gameIndex]);
 
+  const seasonLabel = pool.year ? `${pool.year} season · ` : "";
+
   if (!game) {
     return (
-      <p className="text-pool-muted py-20 text-center">
-        No games yet. Load the schedule into the Game table to get started.
-      </p>
+      <>
+        <PoolHeader
+          pool={pool}
+          subtitle={`${seasonLabel}${entrants.length} entrants`}
+        >
+          {picker}
+        </PoolHeader>
+        <p className="text-pool-muted py-20 text-center">
+          No games in this pool yet. Load its schedule with the Import Pool Data
+          script, passing this pool&apos;s key as &quot;pool&quot;.
+        </p>
+      </>
     );
   }
 
@@ -120,15 +177,11 @@ const Board = ({ data }: { data: PoolData }) => {
 
   return (
     <>
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">
-            Monday Night Pool
-          </h1>
-          <p className="text-pool-muted text-xs">
-            2026 season · {entrants.length} entrants · ←/→ to change week
-          </p>
-        </div>
+      <PoolHeader
+        pool={pool}
+        subtitle={`${seasonLabel}${entrants.length} entrants · ←/→ to change week`}
+      >
+        {picker}
         <label className="relative">
           <span className="sr-only">Find an entrant</span>
           <Search
@@ -148,7 +201,7 @@ const Board = ({ data }: { data: PoolData }) => {
             value={searchTerm}
           />
         </label>
-      </header>
+      </PoolHeader>
 
       <WeekStrip games={games} onSelect={selectGame} selectedId={game.id} />
 
@@ -211,8 +264,51 @@ const Board = ({ data }: { data: PoolData }) => {
   );
 };
 
+const Message = ({ children }: { children: React.ReactNode }) => (
+  <Shell>
+    <p className="text-pool-muted py-20 text-center">{children}</p>
+  </Shell>
+);
+
 const App = () => {
-  const pool = usePoolData();
+  const pools = usePools();
+  const [chosenPoolId, setChosenPoolId] = useState(readStoredPoolId);
+  const poolList = pools.data ?? [];
+  const selectedPool =
+    poolList.find((item) => item.id === chosenPoolId) ?? poolList[0];
+  const pool = usePoolData(selectedPool?.id);
+
+  const selectPool = (poolId: string) => {
+    storePoolId(poolId);
+    setChosenPoolId(poolId);
+  };
+
+  if (pools.isPending) {
+    return <Message>Loading pools…</Message>;
+  }
+
+  if (pools.isError) {
+    return <Message>Could not load pools: {errorMessage(pools.error)}</Message>;
+  }
+
+  const picker = (
+    <PoolPicker
+      onSelect={selectPool}
+      pools={poolList}
+      selectedId={selectedPool?.id}
+    />
+  );
+
+  if (!selectedPool) {
+    return (
+      <Shell>
+        <div className="flex flex-col items-center gap-3 py-20">
+          <p className="text-pool-muted">No pools yet. Start one.</p>
+          {picker}
+        </div>
+      </Shell>
+    );
+  }
 
   if (pool.isPending) {
     return (
@@ -246,7 +342,12 @@ const App = () => {
 
   return (
     <Shell>
-      <Board data={pool.data} />
+      <Board
+        data={pool.data}
+        key={selectedPool.id}
+        picker={picker}
+        pool={selectedPool}
+      />
     </Shell>
   );
 };

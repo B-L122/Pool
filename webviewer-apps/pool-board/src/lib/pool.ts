@@ -1,6 +1,16 @@
 // Pure pool logic: turning FileMaker records into a board, and scores into
 // winners. Nothing here talks to FileMaker, so it is easy to reason about.
 
+/** One row of the Pool Name table; `id` is its PrimaryKey, the ID_Pool value. */
+export interface Pool {
+  id: string;
+  name: string;
+  year: string;
+  costPerSquare: number | null;
+  payoutHalf: number | null;
+  payoutFinal: number | null;
+}
+
 export interface Entrant {
   id: number;
   name: string;

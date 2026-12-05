@@ -5,11 +5,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   EntrantLayout,
   GameLayout,
+  PoolNameLayout,
   SquareLayout,
   WeekNumbersLayout,
 } from "@/config/schemas/filemaker/client";
 
-import type { Entrant, Game, ScoreField, Square, WeekNumbers } from "./pool";
+import type {
+  Entrant,
+  Game,
+  Pool,
+  ScoreField,
+  Square,
+  WeekNumbers,
+} from "./pool";
 import { toNumberOrNull } from "./pool";
 
 // A season is 100 entrants x 18 games; these caps leave plenty of headroom.
@@ -19,7 +27,64 @@ const SQUARE_LIMIT = 5000;
 const WEEK_LIMIT = 100;
 const DIGIT_POSITIONS = Array.from({ length: 10 }, (_, i) => i + 1);
 
-const POOL_KEY = ["pool"] as const;
+const POOL_LIMIT = 200;
+
+const POOLS_KEY = ["pools"] as const;
+const poolKey = (poolId: string) => ["pool", poolId] as const;
+
+const toPool = (fieldData: Record<string, unknown>): Pool => ({
+  costPerSquare: toNumberOrNull(fieldData["Cost per Square"]),
+  id: String(fieldData.PrimaryKey ?? ""),
+  name: String(fieldData.Name ?? ""),
+  payoutFinal: toNumberOrNull(fieldData["Payout Final"]),
+  payoutHalf: toNumberOrNull(fieldData["Payout Half"]),
+  year: String(fieldData.Year ?? ""),
+});
+
+const loadPools = async (): Promise<Pool[]> => {
+  const res = await PoolNameLayout.list({
+    limit: POOL_LIMIT,
+    sort: [
+      { fieldName: "Year", sortOrder: "descend" },
+      { fieldName: "Name", sortOrder: "ascend" },
+    ],
+  });
+  return res.data.map(({ fieldData }) => toPool(fieldData));
+};
+
+/** Every pool in the Pool Name table, newest year first. */
+export const usePools = () =>
+  useQuery({ queryFn: loadPools, queryKey: POOLS_KEY });
+
+export interface NewPoolInput {
+  name: string;
+  year: string;
+  costPerSquare: number | null;
+  payoutHalf: number | null;
+  payoutFinal: number | null;
+}
+
+/** Creates a Pool Name record and resolves with the new pool's key. */
+export const useCreatePool = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewPoolInput): Promise<string> => {
+      const { recordId } = await PoolNameLayout.create({
+        fieldData: {
+          "Cost per Square": input.costPerSquare ?? "",
+          Name: input.name,
+          "Payout Final": input.payoutFinal ?? "",
+          "Payout Half": input.payoutHalf ?? "",
+          Year: input.year,
+        },
+      });
+      const created = await PoolNameLayout.get({ recordId });
+      const [record] = created.data;
+      return String(record?.fieldData.PrimaryKey ?? "");
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: POOLS_KEY }),
+  });
+};
 
 export interface PoolData {
   entrants: Entrant[];
@@ -28,15 +93,28 @@ export interface PoolData {
   weekNumbers: WeekNumbers[];
 }
 
-const loadPool = async (): Promise<PoolData> => {
+const loadPool = async (poolId: string): Promise<PoolData> => {
+  // Every table carries ID_Pool; an exact-match find keeps each pool to itself.
+  // A pool with no records yet comes back empty rather than as an error.
+  const query = { ID_Pool: `==${poolId}` };
   const [entrantRes, gameRes, squareRes, weekRes] = await Promise.all([
-    EntrantLayout.list({ limit: ENTRANT_LIMIT }),
-    GameLayout.list({
+    EntrantLayout.find({
+      ignoreEmptyResult: true,
+      limit: ENTRANT_LIMIT,
+      query,
+    }),
+    GameLayout.find({
+      ignoreEmptyResult: true,
       limit: GAME_LIMIT,
+      query,
       sort: [{ fieldName: "Week", sortOrder: "ascend" }],
     }),
-    SquareLayout.list({ limit: SQUARE_LIMIT }),
-    WeekNumbersLayout.list({ limit: WEEK_LIMIT }),
+    SquareLayout.find({ ignoreEmptyResult: true, limit: SQUARE_LIMIT, query }),
+    WeekNumbersLayout.find({
+      ignoreEmptyResult: true,
+      limit: WEEK_LIMIT,
+      query,
+    }),
   ]);
 
   const entrants = entrantRes.data.map(({ fieldData }) => ({
@@ -78,8 +156,12 @@ const loadPool = async (): Promise<PoolData> => {
   return { entrants, games, squares, weekNumbers };
 };
 
-export const usePoolData = () =>
-  useQuery({ queryFn: loadPool, queryKey: POOL_KEY });
+export const usePoolData = (poolId: string | undefined) =>
+  useQuery({
+    enabled: Boolean(poolId),
+    queryFn: () => loadPool(poolId ?? ""),
+    queryKey: poolKey(poolId ?? ""),
+  });
 
 const SCORE_FIELD_NAMES = {
   finalAway: "Score_FinalAway",
@@ -95,8 +177,9 @@ interface SaveScoreInput {
 }
 
 /** Saves one score box; the board updates at once and rolls back on failure. */
-export const useSaveScore = () => {
+export const useSaveScore = (poolId: string) => {
   const queryClient = useQueryClient();
+  const key = poolKey(poolId);
   return useMutation({
     mutationFn: async ({ game, field, value }: SaveScoreInput) => {
       await GameLayout.update({
@@ -106,14 +189,14 @@ export const useSaveScore = () => {
     },
     onError: (_error, _input, context) => {
       if (context?.previous) {
-        queryClient.setQueryData(POOL_KEY, context.previous);
+        queryClient.setQueryData(key, context.previous);
       }
     },
     onMutate: async ({ game, field, value }: SaveScoreInput) => {
-      await queryClient.cancelQueries({ queryKey: POOL_KEY });
-      const previous = queryClient.getQueryData<PoolData>(POOL_KEY);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<PoolData>(key);
       if (previous) {
-        queryClient.setQueryData<PoolData>(POOL_KEY, {
+        queryClient.setQueryData<PoolData>(key, {
           ...previous,
           games: previous.games.map((item) =>
             item.id === game.id ? { ...item, [field]: value } : item

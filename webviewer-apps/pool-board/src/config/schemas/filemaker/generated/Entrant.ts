@@ -9,6 +9,7 @@ import { z } from "zod/v4";
 export const ZEntrant = z.object({
     "ID": z.union([z.string(), z.number()]),
     "Name": z.string(),
+    "ID_Pool": z.string(),
   });
 
 export type TEntrant = z.infer<typeof ZEntrant>;

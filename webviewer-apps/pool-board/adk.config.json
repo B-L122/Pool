@@ -22,6 +22,10 @@
       {
         "layoutName": "API_WeekNumbers",
         "schemaName": "WeekNumbers"
+      },
+      {
+        "layoutName": "API_PoolName",
+        "schemaName": "PoolName"
       }
     ],
     "fileName": "Pool"

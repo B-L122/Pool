@@ -31,6 +31,11 @@ export const ZWeekNumbers = z.object({
     "Away_8": z.union([z.string(), z.number()]),
     "Away_9": z.union([z.string(), z.number()]),
     "Away_10": z.union([z.string(), z.number()]),
+    "Game_WeekNumbers::Score_HalfAway": z.union([z.string(), z.number()]),
+    "Game_WeekNumbers::Score_FinalAway": z.union([z.string(), z.number()]),
+    "Game_WeekNumbers::Score_FinalHome": z.union([z.string(), z.number()]),
+    "Game_WeekNumbers::Score_HalfHome": z.union([z.string(), z.number()]),
+    "ID_Pool": z.string(),
   });
 
 export type TWeekNumbers = z.infer<typeof ZWeekNumbers>;

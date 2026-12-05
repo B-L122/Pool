@@ -16,6 +16,7 @@ export const ZGame = z.object({
     "Score_HalfHome": z.union([z.string(), z.number()]),
     "Score_FinalAway": z.union([z.string(), z.number()]),
     "Score_FinalHome": z.union([z.string(), z.number()]),
+    "ID_Pool": z.string(),
   });
 
 export type TGame = z.infer<typeof ZGame>;
