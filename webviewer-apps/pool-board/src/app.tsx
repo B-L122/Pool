@@ -19,7 +19,13 @@ import {
   weekAxes,
 } from "@/lib/pool";
 import type { PoolData } from "@/lib/pool-data";
-import { usePoolData, usePools, useSaveScore } from "@/lib/pool-data";
+import {
+  usePoolData,
+  usePools,
+  useSaveScore,
+  useSelectedPool,
+  useSelectPool,
+} from "@/lib/pool-data";
 
 // The layout ADK created for this app holds one web viewer, and it is named
 // `web`. FileMaker returns every fmFetch callback to the viewer object of this
@@ -43,25 +49,6 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
     </div>
   </main>
 );
-
-const SELECTED_POOL_STORAGE_KEY = "pool-board:selected-pool";
-
-// The web viewer may refuse storage; the board then just opens the newest pool.
-const readStoredPoolId = (): string | undefined => {
-  try {
-    return localStorage.getItem(SELECTED_POOL_STORAGE_KEY) ?? undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-const storePoolId = (poolId: string) => {
-  try {
-    localStorage.setItem(SELECTED_POOL_STORAGE_KEY, poolId);
-  } catch {
-    // Remembering the pool is a convenience only.
-  }
-};
 
 interface BoardProps {
   data: PoolData;
@@ -272,18 +259,16 @@ const Message = ({ children }: { children: React.ReactNode }) => (
 
 const App = () => {
   const pools = usePools();
-  const [chosenPoolId, setChosenPoolId] = useState(readStoredPoolId);
+  // FileMaker's Pool dropdowns and this board share one selection.
+  const selected = useSelectedPool();
+  const selectPool = useSelectPool();
+  const chosenPoolId = selected.data;
   const poolList = pools.data ?? [];
   const selectedPool =
     poolList.find((item) => item.id === chosenPoolId) ?? poolList[0];
   const pool = usePoolData(selectedPool?.id);
 
-  const selectPool = (poolId: string) => {
-    storePoolId(poolId);
-    setChosenPoolId(poolId);
-  };
-
-  if (pools.isPending) {
+  if (pools.isPending || selected.isPending) {
     return <Message>Loading pools…</Message>;
   }
 
@@ -293,7 +278,7 @@ const App = () => {
 
   const picker = (
     <PoolPicker
-      onSelect={selectPool}
+      onSelect={(poolId) => selectPool.mutate(poolId)}
       pools={poolList}
       selectedId={selectedPool?.id}
     />

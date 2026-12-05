@@ -58,6 +58,55 @@ const loadPools = async (): Promise<Pool[]> => {
 export const usePools = () =>
   useQuery({ queryFn: loadPools, queryKey: POOLS_KEY });
 
+const SELECTED_POOL_KEY = ["selected-pool"] as const;
+const SELECTED_POOL_SCRIPT = "Selected Pool";
+
+// What the Selected Pool script exits with.
+const ZSelectedPoolResult = z.object({
+  data: z.object({ poolId: z.string().optional() }).optional(),
+  errorCode: z.coerce.number(),
+  message: z.string().optional(),
+});
+
+/** Runs the Selected Pool script, optionally choosing a pool first. */
+const runSelectedPool = async (poolId?: string): Promise<string> => {
+  const raw: unknown = await fmFetch(
+    SELECTED_POOL_SCRIPT,
+    poolId ? { poolId } : {}
+  );
+  const result = ZSelectedPoolResult.parse(
+    typeof raw === "string" ? JSON.parse(raw) : raw
+  );
+  if (result.errorCode !== 0) {
+    throw new Error(result.message ?? "Could not read the selected pool.");
+  }
+  return result.data?.poolId ?? "";
+};
+
+/**
+ * The pool FileMaker's Pool dropdowns have selected
+ * (Pool Name::SelectedPoolID_global), so the board opens on the same pool.
+ */
+export const useSelectedPool = () =>
+  useQuery({
+    queryFn: () => runSelectedPool(),
+    queryKey: SELECTED_POOL_KEY,
+    refetchOnWindowFocus: true,
+  });
+
+/** Selects a pool for both this board and FileMaker's layouts. */
+export const useSelectPool = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (poolId: string) => runSelectedPool(poolId),
+    onMutate: (poolId: string) => {
+      queryClient.setQueryData(SELECTED_POOL_KEY, poolId);
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: SELECTED_POOL_KEY }),
+  });
+};
+
 export interface NewPoolInput {
   name: string;
   year: string;
@@ -93,7 +142,10 @@ export const useCreatePool = () => {
       }
       return poolId;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: POOLS_KEY }),
+    onSuccess: async (poolId) => {
+      queryClient.setQueryData(SELECTED_POOL_KEY, poolId);
+      await queryClient.invalidateQueries({ queryKey: POOLS_KEY });
+    },
   });
 };
 
