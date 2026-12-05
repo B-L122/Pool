@@ -14,6 +14,8 @@ export interface Pool {
 export interface Entrant {
   id: number;
   name: string;
+  /** The entrant's box on the sheet, 1-100 (see `entrantCell`). */
+  position: number;
 }
 
 export interface Game {
@@ -34,8 +36,11 @@ export interface Square {
   id: number;
   gameId: number;
   entrantId: number;
-  awayDigit: number;
-  homeDigit: number;
+  /** The entrant's box on the sheet, 1-100, copied from the entrant. */
+  position: number;
+  /** Empty until the week's numbers are drawn. */
+  awayDigit: number | null;
+  homeDigit: number | null;
 }
 
 /**
@@ -76,9 +81,6 @@ export const gameStatus = (game: Game): GameStatus => {
   return "upcoming";
 };
 
-export const squareKey = (awayDigit: number, homeDigit: number): string =>
-  `${awayDigit}-${homeDigit}`;
-
 export interface GameWinners {
   half: Square | null;
   final: Square | null;
@@ -112,20 +114,32 @@ export const defaultGame = (games: Game[]): Game | undefined =>
  * The digit shown on each header of a board: `rows` down the side are the away
  * team's digits, `columns` across the top are the home team's.
  */
+/** A header digit, or undefined while the week's numbers are not drawn. */
+export type AxisDigit = number | undefined;
+
 export interface BoardAxes {
-  columns: number[];
-  rows: number[];
+  columns: AxisDigit[];
+  rows: AxisDigit[];
 }
 
-/** Entrant IDs fill the board ten to a row: 1-10, 11-20, ... 91-100. */
+/** Positions fill the board ten to a row: 1-10, 11-20, ... 91-100. */
 export const entrantCell = (
-  entrantId: number
+  position: number
 ): { row: number; column: number } => ({
-  column: (entrantId - 1) % DIGIT_BASE,
-  row: Math.floor((entrantId - 1) / DIGIT_BASE),
+  column: (position - 1) % DIGIT_BASE,
+  row: Math.floor((position - 1) / DIGIT_BASE),
 });
 
+/** The 1-100 position of a board cell; the inverse of `entrantCell`. */
+export const cellPosition = (row: number, column: number): number =>
+  row * DIGIT_BASE + column + 1;
+
+/** How a header digit reads on screen: a dash until numbers are drawn. */
+export const digitLabel = (digit: number | null | undefined): string =>
+  digit === null || digit === undefined ? "–" : String(digit);
+
 const IN_ORDER: number[] = Array.from({ length: DIGIT_BASE }, (_, i) => i);
+const UNDRAWN: AxisDigit[] = IN_ORDER.map((): AxisDigit => undefined);
 
 const mostCommon = (values: number[]): number | undefined => {
   const counts = new Map<number, number>();
@@ -142,26 +156,33 @@ const mostCommon = (values: number[]): number | undefined => {
   return best;
 };
 
-const isEveryDigitOnce = (digits: (number | undefined)[]): boolean =>
+const isEveryDigitOnce = (digits: (number | null | undefined)[]): boolean =>
   digits.length === DIGIT_BASE &&
   new Set(digits).size === DIGIT_BASE &&
-  digits.every((digit) => digit !== undefined && digit >= 0 && digit < 10);
+  digits.every(
+    (digit) => digit !== undefined && digit !== null && digit >= 0 && digit < 10
+  );
 
 /**
- * Keeps each name in the cell its Entrant ID gives it (see `entrantCell`) and
+ * Keeps each name in the cell its position gives it (see `entrantCell`) and
  * moves the header digits instead. Each row's header is the away digit its
- * entrants hold this week, each column's the home digit. Squares are still
- * placed by their own digits, so a swapped square lands in the right cell even
- * if it breaks the pattern. If a week's digits do not form whole rows and
- * columns, headers fall back to 0-9.
+ * entrants hold this week, each column's the home digit. A week with no
+ * numbers drawn yet shows blank headers; digits that do not form whole rows
+ * and columns fall back to 0-9.
  */
 export const boardAxes = (squares: Square[]): BoardAxes => {
   const columnDigits: number[][] = IN_ORDER.map(() => []);
   const rowDigits: number[][] = IN_ORDER.map(() => []);
   for (const square of squares) {
-    const { row, column } = entrantCell(square.entrantId);
+    if (square.awayDigit === null || square.homeDigit === null) {
+      continue;
+    }
+    const { row, column } = entrantCell(square.position);
     rowDigits[row]?.push(square.awayDigit);
     columnDigits[column]?.push(square.homeDigit);
+  }
+  if (rowDigits.every((digits) => digits.length === 0)) {
+    return { columns: UNDRAWN, rows: UNDRAWN };
   }
   const columns = columnDigits.map(mostCommon);
   const rows = rowDigits.map(mostCommon);

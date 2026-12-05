@@ -10,6 +10,7 @@ export const ZEntrant = z.object({
     "ID": z.union([z.string(), z.number()]),
     "Name": z.string(),
     "ID_Pool": z.string(),
+    "Position": z.union([z.string(), z.number()]),
   });
 
 export type TEntrant = z.infer<typeof ZEntrant>;

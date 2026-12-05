@@ -1,5 +1,5 @@
 import type { BoardAxes, Entrant, Game, GameWinners, Square } from "@/lib/pool";
-import { squareKey, teamNickname } from "@/lib/pool";
+import { cellPosition, digitLabel, teamNickname } from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
 interface SquaresGridProps {
@@ -49,11 +49,9 @@ export const SquaresGrid = ({
   searchTerm,
   onSelect,
 }: SquaresGridProps) => {
-  const byKey = new Map(
-    squares.map((square) => [
-      squareKey(square.awayDigit, square.homeDigit),
-      square,
-    ])
+  // Each name keeps the box its position gives it; the headers carry the digits.
+  const byPosition = new Map(
+    squares.map((square) => [square.position, square])
   );
   const term = searchTerm.trim().toLowerCase();
 
@@ -79,7 +77,7 @@ export const SquaresGrid = ({
                 className="text-pool-text text-center font-mono text-sm font-semibold"
                 key={column}
               >
-                {digit}
+                {digitLabel(digit)}
               </div>
             ))}
           </div>
@@ -89,10 +87,10 @@ export const SquaresGrid = ({
                 aria-hidden
                 className="text-pool-text flex items-center justify-center font-mono text-sm font-semibold"
               >
-                {awayDigit}
+                {digitLabel(awayDigit)}
               </div>
               {axes.columns.map((homeDigit, column) => {
-                const square = byKey.get(squareKey(awayDigit, homeDigit));
+                const square = byPosition.get(cellPosition(row, column));
                 if (!square) {
                   return (
                     <div
@@ -111,7 +109,7 @@ export const SquaresGrid = ({
                 const isSelected = selectedSquareId === square.id;
                 return (
                   <button
-                    aria-label={`${name}, away ${awayDigit}, home ${homeDigit}${winLabel(isHalf, isFinal)}`}
+                    aria-label={`${name}, away ${digitLabel(awayDigit)}, home ${digitLabel(homeDigit)}${winLabel(isHalf, isFinal)}`}
                     aria-pressed={isSelected}
                     key={column}
                     className={cn(
@@ -121,7 +119,7 @@ export const SquaresGrid = ({
                       isSelected && "ring-pool-text ring-2"
                     )}
                     onClick={() => onSelect(square)}
-                    title={`${name} · ${awayDigit}–${homeDigit}`}
+                    title={`${name} · ${digitLabel(awayDigit)}–${digitLabel(homeDigit)}`}
                     type="button"
                   >
                     <span className="line-clamp-2">{name}</span>

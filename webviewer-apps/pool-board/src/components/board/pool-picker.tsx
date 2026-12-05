@@ -2,7 +2,6 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { Pool } from "@/lib/pool";
-import { toNumberOrNull } from "@/lib/pool";
 import { useCreatePool } from "@/lib/pool-data";
 
 const inputClass =
@@ -14,17 +13,22 @@ const poolLabel = (pool: Pool): string =>
   pool.year ? `${pool.name || "Untitled pool"} · ${pool.year}` : pool.name;
 
 interface NewPoolFormProps {
+  pools: Pool[];
+  defaultSourceId: string | undefined;
   onClose: () => void;
   onCreated: (poolId: string) => void;
 }
 
-const NewPoolForm = ({ onClose, onCreated }: NewPoolFormProps) => {
+const NewPoolForm = ({
+  pools,
+  defaultSourceId,
+  onClose,
+  onCreated,
+}: NewPoolFormProps) => {
   const createPool = useCreatePool();
   const [name, setName] = useState("");
   const [year, setYear] = useState(currentYear);
-  const [cost, setCost] = useState("");
-  const [half, setHalf] = useState("");
-  const [final, setFinal] = useState("");
+  const [sourceId, setSourceId] = useState(defaultSourceId ?? "");
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -32,13 +36,7 @@ const NewPoolForm = ({ onClose, onCreated }: NewPoolFormProps) => {
       return;
     }
     createPool.mutate(
-      {
-        costPerSquare: toNumberOrNull(cost),
-        name: name.trim(),
-        payoutFinal: toNumberOrNull(final),
-        payoutHalf: toNumberOrNull(half),
-        year: year.trim(),
-      },
+      { name: name.trim(), sourcePoolId: sourceId, year: year.trim() },
       { onSuccess: onCreated }
     );
   };
@@ -77,43 +75,34 @@ const NewPoolForm = ({ onClose, onCreated }: NewPoolFormProps) => {
             value={name}
           />
         </label>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-pool-muted">Year</span>
-            <input
-              className={inputClass}
-              onChange={(event) => setYear(event.target.value)}
-              value={year}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-pool-muted">Cost per square</span>
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              onChange={(event) => setCost(event.target.value)}
-              value={cost}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-pool-muted">Payout half</span>
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              onChange={(event) => setHalf(event.target.value)}
-              value={half}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-pool-muted">Payout final</span>
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              onChange={(event) => setFinal(event.target.value)}
-              value={final}
-            />
-          </label>
-        </div>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-pool-muted">Year</span>
+          <input
+            className={inputClass}
+            onChange={(event) => setYear(event.target.value)}
+            value={year}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-pool-muted">Copy schedule from</span>
+          <select
+            className={inputClass}
+            onChange={(event) => setSourceId(event.target.value)}
+            value={sourceId}
+          >
+            {pools.map((pool) => (
+              <option key={pool.id} value={pool.id}>
+                {poolLabel(pool)}
+              </option>
+            ))}
+            <option value="">No schedule (blank weeks 1-18)</option>
+          </select>
+        </label>
+        <p className="text-pool-muted text-xs">
+          Adds 100 entrants named Box 1-100, the games without scores, a square
+          for every entrant each week, and empty week numbers. Cost and payouts
+          are copied from the schedule&apos;s pool.
+        </p>
         {createPool.isError ? (
           <p className="text-destructive text-sm" role="alert">
             The pool was not created:{" "}
@@ -183,6 +172,8 @@ export const PoolPicker = ({
       </button>
       {creating ? (
         <NewPoolForm
+          defaultSourceId={selectedId}
+          pools={pools}
           onClose={() => setCreating(false)}
           onCreated={(poolId) => {
             setCreating(false);

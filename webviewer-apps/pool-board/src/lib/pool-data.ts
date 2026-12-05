@@ -1,6 +1,8 @@
 // Loading and saving pool data through the generated FileMaker layout clients.
 
+import { fmFetch } from "@adk/fmdapi";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod/v4";
 
 import {
   EntrantLayout,
@@ -59,28 +61,37 @@ export const usePools = () =>
 export interface NewPoolInput {
   name: string;
   year: string;
-  costPerSquare: number | null;
-  payoutHalf: number | null;
-  payoutFinal: number | null;
+  /** The pool whose schedule, cost and payouts are copied; "" for blank weeks. */
+  sourcePoolId: string;
 }
 
-/** Creates a Pool Name record and resolves with the new pool's key. */
+const NEW_POOL_SCRIPT = "New Pool";
+
+// What the New Pool script exits with.
+const ZNewPoolResult = z.object({
+  data: z.object({ poolId: z.string().optional() }).optional(),
+  errorCode: z.coerce.number(),
+  message: z.string().optional(),
+});
+
+/**
+ * Builds a whole pool through the New Pool script: the Pool Name record, 100
+ * placeholder entrants, the copied schedule, empty week numbers and every
+ * square, in one FileMaker transaction. Resolves with the new pool's key.
+ */
 export const useCreatePool = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: NewPoolInput): Promise<string> => {
-      const { recordId } = await PoolNameLayout.create({
-        fieldData: {
-          "Cost per Square": input.costPerSquare ?? "",
-          Name: input.name,
-          "Payout Final": input.payoutFinal ?? "",
-          "Payout Half": input.payoutHalf ?? "",
-          Year: input.year,
-        },
-      });
-      const created = await PoolNameLayout.get({ recordId });
-      const [record] = created.data;
-      return String(record?.fieldData.PrimaryKey ?? "");
+      const raw: unknown = await fmFetch(NEW_POOL_SCRIPT, input);
+      const result = ZNewPoolResult.parse(
+        typeof raw === "string" ? JSON.parse(raw) : raw
+      );
+      const poolId = result.data?.poolId;
+      if (result.errorCode !== 0 || !poolId) {
+        throw new Error(result.message ?? "The New Pool script failed.");
+      }
+      return poolId;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: POOLS_KEY }),
   });
@@ -120,7 +131,11 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
   const entrants = entrantRes.data.map(({ fieldData }) => ({
     id: Number(fieldData.ID),
     name: String(fieldData.Name ?? ""),
+    position: Number(fieldData.Position),
   }));
+  const positionByEntrant = new Map(
+    entrants.map((entrant) => [entrant.id, entrant.position])
+  );
 
   const games = gameRes.data.map(({ fieldData, recordId }) => ({
     away: String(fieldData.Team_Away ?? ""),
@@ -136,11 +151,12 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
   }));
 
   const squares = squareRes.data.map(({ fieldData, recordId }) => ({
-    awayDigit: Number(fieldData.Digit_Away),
+    awayDigit: toNumberOrNull(fieldData.Digit_Away),
     entrantId: Number(fieldData.ID_Entrant),
     gameId: Number(fieldData.ID_Game),
-    homeDigit: Number(fieldData.Digit_Home),
+    homeDigit: toNumberOrNull(fieldData.Digit_Home),
     id: Number(fieldData.ID),
+    position: positionByEntrant.get(Number(fieldData.ID_Entrant)) ?? 0,
     recordId: Number(recordId),
   }));
 

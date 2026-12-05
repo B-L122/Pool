@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import type { Entrant, Game, GameWinners, LeaderRow, Square } from "@/lib/pool";
-import { findWinners, lastDigit } from "@/lib/pool";
+import { digitLabel, findWinners, lastDigit } from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
 const LEADERBOARD_SIZE = 8;
@@ -182,8 +182,9 @@ export const EntrantPanel = ({
           </div>
           {thisWeek ? (
             <div className="text-pool-muted text-xs">
-              Week {selectedGame.week} square: away {thisWeek.awayDigit}, home{" "}
-              {thisWeek.homeDigit}
+              Week {selectedGame.week} square: away{" "}
+              {digitLabel(thisWeek.awayDigit)}, home{" "}
+              {digitLabel(thisWeek.homeDigit)}
             </div>
           ) : null}
         </div>
@@ -226,7 +227,9 @@ export const EntrantPanel = ({
                     <span className="text-pool-final font-semibold">Final</span>
                   ) : null}
                   <span className="text-pool-text font-mono tabular-nums">
-                    {square ? `${square.awayDigit}–${square.homeDigit}` : "—"}
+                    {square
+                      ? `${digitLabel(square.awayDigit)}–${digitLabel(square.homeDigit)}`
+                      : "—"}
                   </span>
                 </span>
               </button>
