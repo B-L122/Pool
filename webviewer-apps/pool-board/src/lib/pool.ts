@@ -214,13 +214,22 @@ export interface LeaderRow {
   half: number;
   final: number;
   total: number;
+  /** Dollars won: what the pool pays for each of those wins. */
+  won: number;
   weeks: number[];
+}
+
+/** What one halftime and one final win pay in a pool (see `buildPayouts`). */
+export interface Prizes {
+  half: number;
+  final: number;
 }
 
 export const buildLeaderboard = (
   games: Game[],
   squaresByGame: Map<number, Square[]>,
-  entrantsById: Map<number, Entrant>
+  entrantsById: Map<number, Entrant>,
+  prizes: Prizes
 ): LeaderRow[] => {
   const rows = new Map<number, LeaderRow>();
   const credit = (
@@ -238,9 +247,11 @@ export const buildLeaderboard = (
       name: entrantsById.get(square.entrantId)?.name ?? "Unknown",
       total: 0,
       weeks: [],
+      won: 0,
     };
     existing[kind] += 1;
     existing.total += 1;
+    existing.won += prizes[kind];
     existing.weeks.push(week);
     rows.set(square.entrantId, existing);
   };
@@ -256,7 +267,7 @@ export const buildLeaderboard = (
   );
 };
 
-export type LeaderSortKey = "name" | "half" | "final" | "total";
+export type LeaderSortKey = "name" | "half" | "final" | "total" | "won";
 
 export interface LeaderSort {
   key: LeaderSortKey;
@@ -321,6 +332,12 @@ export const formatGameDate = (value: string): string => {
  */
 export const paysHalf = (pool: Pool): boolean =>
   /\bha(?:lf|ft)\b/iu.test(pool.payoutType);
+
+/** A Half/Final pool pays both prizes; a Final pool pays the final only. */
+export const poolPrizes = (pool: Pool): Prizes => ({
+  final: pool.payoutFinal ?? 0,
+  half: paysHalf(pool) ? (pool.payoutHalf ?? 0) : 0,
+});
 
 export type PayoutStatus = "paid" | "unclaimed" | "pending";
 
@@ -402,8 +419,7 @@ export const buildPayouts = (
   entrantsById: Map<number, Entrant>
 ): PayoutSummary => {
   const halfPaid = paysHalf(pool);
-  const halfAmount = halfPaid ? (pool.payoutHalf ?? 0) : 0;
-  const finalAmount = pool.payoutFinal ?? 0;
+  const { half: halfAmount, final: finalAmount } = poolPrizes(pool);
   let paid = 0;
   let remaining = 0;
   const weeks = games.map((game): WeekPayout => {

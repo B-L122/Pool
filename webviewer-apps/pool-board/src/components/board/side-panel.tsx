@@ -14,6 +14,7 @@ import {
   digitLabel,
   findWinners,
   firstSortDirection,
+  formatMoney,
   lastDigit,
   sortLeaders,
 } from "@/lib/pool";
@@ -206,6 +207,14 @@ export const LeaderboardPanel = ({
               sortKey="total"
               title="Sort by total wins"
             />
+            <SortHeader
+              className="min-w-[6ch] justify-end"
+              label="Won"
+              onSort={onSort}
+              sort={sort}
+              sortKey="won"
+              title="Sort by dollars won"
+            />
           </span>
         </div>
       )}
@@ -232,6 +241,12 @@ export const LeaderboardPanel = ({
                     title="Total wins"
                   >
                     {row.total}
+                  </span>
+                  <span
+                    className="text-pool-text min-w-[6ch] text-right font-semibold"
+                    title="Dollars won"
+                  >
+                    {formatMoney(row.won)}
                   </span>
                 </span>
               </button>

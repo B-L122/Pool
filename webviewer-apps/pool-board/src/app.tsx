@@ -16,6 +16,7 @@ import type { Entrant, Game, Pool, ScoreField, Square } from "@/lib/pool";
 import {
   buildLeaderboard,
   buildPayouts,
+  poolPrizes,
   defaultGame,
   findWinners,
   weekAxes,
@@ -101,8 +102,9 @@ const Board = ({ data, pool, picker }: BoardProps) => {
     return grouped;
   }, [squares]);
   const leaderboard = useMemo(
-    () => buildLeaderboard(games, squaresByGame, entrantsById),
-    [games, squaresByGame, entrantsById]
+    () =>
+      buildLeaderboard(games, squaresByGame, entrantsById, poolPrizes(pool)),
+    [games, squaresByGame, entrantsById, pool]
   );
   const payouts = useMemo(
     () => buildPayouts(pool, games, squaresByGame, entrantsById),
