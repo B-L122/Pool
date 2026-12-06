@@ -2,6 +2,7 @@ import { globalSettings } from "@adk/fmdapi";
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { PayoutsTable } from "@/components/board/payouts-table";
 import { PoolPicker } from "@/components/board/pool-picker";
 import { Scoreboard } from "@/components/board/scoreboard";
 import {
@@ -14,6 +15,7 @@ import { WeekStrip } from "@/components/board/week-strip";
 import type { Entrant, Game, Pool, ScoreField, Square } from "@/lib/pool";
 import {
   buildLeaderboard,
+  buildPayouts,
   defaultGame,
   findWinners,
   weekAxes,
@@ -101,6 +103,10 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   const leaderboard = useMemo(
     () => buildLeaderboard(games, squaresByGame, entrantsById),
     [games, squaresByGame, entrantsById]
+  );
+  const payouts = useMemo(
+    () => buildPayouts(pool, games, squaresByGame, entrantsById),
+    [pool, games, squaresByGame, entrantsById]
   );
 
   const game =
@@ -237,6 +243,13 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           />
         </aside>
       </div>
+
+      <PayoutsTable
+        onSelectWeek={selectGame}
+        pool={pool}
+        selectedGameId={game.id}
+        summary={payouts}
+      />
 
       <footer className="text-pool-muted flex flex-wrap gap-4 text-xs">
         <span className="flex items-center gap-1.5">

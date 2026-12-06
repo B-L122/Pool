@@ -40,6 +40,7 @@ const toPool = (fieldData: Record<string, unknown>): Pool => ({
   name: String(fieldData.Name ?? ""),
   payoutFinal: toNumberOrNull(fieldData["Payout Final"]),
   payoutHalf: toNumberOrNull(fieldData["Payout Half"]),
+  payoutType: String(fieldData["Pool payouts"] ?? ""),
   year: String(fieldData.Year ?? ""),
 });
 

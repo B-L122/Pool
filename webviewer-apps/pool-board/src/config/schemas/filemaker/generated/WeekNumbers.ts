@@ -6,37 +6,43 @@ import { z } from "zod/v4";
 
 // @generated
 // prettier-ignore
+export const ZVLPoolName = z.enum(["E1CE8204-53BF-4F6B-99C3-F1DC46279258", "C981CB2C-ACF2-4BDA-B6AF-5AD71D176B8B"]);
+
+export type TVLPoolName = z.infer<typeof ZVLPoolName>;
+
 export const ZWeekNumbers = z.object({
-    "ID": z.union([z.string(), z.number()]),
-    "Week": z.union([z.string(), z.number()]),
-    "Game_WeekNumbers::Team_Away": z.string(),
-    "Game_WeekNumbers::Team_Home": z.string(),
-    "Home_1": z.union([z.string(), z.number()]),
-    "Home_2": z.union([z.string(), z.number()]),
-    "Home_3": z.union([z.string(), z.number()]),
-    "Home_4": z.union([z.string(), z.number()]),
-    "Home_5": z.union([z.string(), z.number()]),
-    "Home_6": z.union([z.string(), z.number()]),
-    "Home_7": z.union([z.string(), z.number()]),
-    "Home_8": z.union([z.string(), z.number()]),
-    "Home_9": z.union([z.string(), z.number()]),
-    "Home_10": z.union([z.string(), z.number()]),
-    "Away_1": z.union([z.string(), z.number()]),
-    "Away_2": z.union([z.string(), z.number()]),
-    "Away_3": z.union([z.string(), z.number()]),
-    "Away_4": z.union([z.string(), z.number()]),
-    "Away_5": z.union([z.string(), z.number()]),
-    "Away_6": z.union([z.string(), z.number()]),
-    "Away_7": z.union([z.string(), z.number()]),
-    "Away_8": z.union([z.string(), z.number()]),
-    "Away_9": z.union([z.string(), z.number()]),
-    "Away_10": z.union([z.string(), z.number()]),
-    "Game_WeekNumbers::Score_HalfAway": z.union([z.string(), z.number()]),
-    "Game_WeekNumbers::Score_FinalAway": z.union([z.string(), z.number()]),
-    "Game_WeekNumbers::Score_FinalHome": z.union([z.string(), z.number()]),
-    "Game_WeekNumbers::Score_HalfHome": z.union([z.string(), z.number()]),
-    "ID_Pool": z.string(),
-  });
+  ID: z.union([z.string(), z.number()]),
+  Week: z.union([z.string(), z.number()]),
+  "Game_WeekNumbers::Team_Away": z.string(),
+  "Game_WeekNumbers::Team_Home": z.string(),
+  Home_1: z.union([z.string(), z.number()]),
+  Home_2: z.union([z.string(), z.number()]),
+  Home_3: z.union([z.string(), z.number()]),
+  Home_4: z.union([z.string(), z.number()]),
+  Home_5: z.union([z.string(), z.number()]),
+  Home_6: z.union([z.string(), z.number()]),
+  Home_7: z.union([z.string(), z.number()]),
+  Home_8: z.union([z.string(), z.number()]),
+  Home_9: z.union([z.string(), z.number()]),
+  Home_10: z.union([z.string(), z.number()]),
+  Away_1: z.union([z.string(), z.number()]),
+  Away_2: z.union([z.string(), z.number()]),
+  Away_3: z.union([z.string(), z.number()]),
+  Away_4: z.union([z.string(), z.number()]),
+  Away_5: z.union([z.string(), z.number()]),
+  Away_6: z.union([z.string(), z.number()]),
+  Away_7: z.union([z.string(), z.number()]),
+  Away_8: z.union([z.string(), z.number()]),
+  Away_9: z.union([z.string(), z.number()]),
+  Away_10: z.union([z.string(), z.number()]),
+  "Game_WeekNumbers::Score_HalfAway": z.union([z.string(), z.number()]),
+  "Game_WeekNumbers::Score_FinalAway": z.union([z.string(), z.number()]),
+  "Game_WeekNumbers::Score_FinalHome": z.union([z.string(), z.number()]),
+  "Game_WeekNumbers::Score_HalfHome": z.union([z.string(), z.number()]),
+  ID_Pool: z.string(),
+  "Pool Name::SelectedPoolID_global": z.string(),
+  "Game_WeekNumbers::GameDate": z.string(),
+});
 
 export type TWeekNumbers = z.infer<typeof ZWeekNumbers>;
 

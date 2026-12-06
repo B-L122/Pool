@@ -9,6 +9,8 @@ export interface Pool {
   costPerSquare: number | null;
   payoutHalf: number | null;
   payoutFinal: number | null;
+  /** The Pool payouts field: "Haft/Final" pays both, "Final" pays only finals. */
+  payoutType: string;
 }
 
 export interface Entrant {
@@ -312,3 +314,150 @@ export const formatGameDate = (value: string): string => {
   const label = month ? MONTHS[month - 1] : undefined;
   return label && day ? `${label} ${day}` : value;
 };
+
+/**
+ * Whether a pool pays a halftime winner. The Pool Type value list spells it
+ * "Haft/Final", so either spelling counts; "Final" pays only the final.
+ */
+export const paysHalf = (pool: Pool): boolean =>
+  /\bha(?:lf|ft)\b/iu.test(pool.payoutType);
+
+export type PayoutStatus = "paid" | "unclaimed" | "pending";
+
+/** One half or final result for a week: who won it and what they get. */
+export interface PayoutLine {
+  status: PayoutStatus;
+  /** The winning entrant; undefined when nobody holds the square. */
+  entrantId: number | undefined;
+  name: string | undefined;
+  /** What the pool pays the winner; 0 until there is one. */
+  amount: number;
+  /** Last digits of the score, away then home, once the score is in. */
+  digits: [number, number] | undefined;
+}
+
+export interface WeekPayout {
+  game: Game;
+  /** Undefined when the pool pays the final only. */
+  half: PayoutLine | undefined;
+  final: PayoutLine;
+  total: number;
+}
+
+export interface PayoutSummary {
+  weeks: WeekPayout[];
+  paysHalf: boolean;
+  halfAmount: number;
+  finalAmount: number;
+  /** Paid to winners in weeks with a score. */
+  paid: number;
+  /** Still to pay for halves and finals not yet scored. */
+  remaining: number;
+}
+
+const payoutLine = (
+  away: number | null,
+  home: number | null,
+  winner: Square | null,
+  amount: number,
+  entrantsById: Map<number, Entrant>
+): PayoutLine => {
+  if (away === null || home === null) {
+    return {
+      amount: 0,
+      digits: undefined,
+      entrantId: undefined,
+      name: undefined,
+      status: "pending",
+    };
+  }
+  const digits: [number, number] = [lastDigit(away), lastDigit(home)];
+  if (!winner) {
+    return {
+      amount: 0,
+      digits,
+      entrantId: undefined,
+      name: undefined,
+      status: "unclaimed",
+    };
+  }
+  return {
+    amount,
+    digits,
+    entrantId: winner.entrantId,
+    name: entrantsById.get(winner.entrantId)?.name ?? "Unknown",
+    status: "paid",
+  };
+};
+
+/**
+ * What each week pays and to whom. A Half/Final pool pays Payout Half to the
+ * halftime winner and Payout Final to the final winner; a Final pool pays
+ * Payout Final only.
+ */
+export const buildPayouts = (
+  pool: Pool,
+  games: Game[],
+  squaresByGame: Map<number, Square[]>,
+  entrantsById: Map<number, Entrant>
+): PayoutSummary => {
+  const halfPaid = paysHalf(pool);
+  const halfAmount = halfPaid ? (pool.payoutHalf ?? 0) : 0;
+  const finalAmount = pool.payoutFinal ?? 0;
+  let paid = 0;
+  let remaining = 0;
+  const weeks = games.map((game): WeekPayout => {
+    const winners = findWinners(game, squaresByGame.get(game.id) ?? []);
+    const half = halfPaid
+      ? payoutLine(
+          game.halfAway,
+          game.halfHome,
+          winners.half,
+          halfAmount,
+          entrantsById
+        )
+      : undefined;
+    const final = payoutLine(
+      game.finalAway,
+      game.finalHome,
+      winners.final,
+      finalAmount,
+      entrantsById
+    );
+    for (const [line, amount] of [
+      [half, halfAmount],
+      [final, finalAmount],
+    ] as const) {
+      if (line?.status === "pending") {
+        remaining += amount;
+      }
+    }
+    const total = (half?.amount ?? 0) + final.amount;
+    paid += total;
+    return { final, game, half, total };
+  });
+  return {
+    finalAmount,
+    halfAmount,
+    paid,
+    paysHalf: halfPaid,
+    remaining,
+    weeks,
+  };
+};
+
+const WHOLE_DOLLARS = new Intl.NumberFormat("en-US", {
+  currency: "USD",
+  maximumFractionDigits: 0,
+  style: "currency",
+});
+const DOLLARS_AND_CENTS = new Intl.NumberFormat("en-US", {
+  currency: "USD",
+  style: "currency",
+});
+
+/** $250, or $62.50 when there are cents. */
+export const formatMoney = (amount: number): string =>
+  Number.isInteger(amount)
+    ? WHOLE_DOLLARS.format(amount)
+    : DOLLARS_AND_CENTS.format(amount);
