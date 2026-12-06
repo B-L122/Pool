@@ -108,11 +108,27 @@ export const useSelectPool = () => {
   });
 };
 
+/**
+ * The Pool Type value list's two choices. "Haft/Final" is the file's own
+ * spelling, kept so FileMaker's dropdown still shows it.
+ */
+export const PAYOUT_TYPES = ["Haft/Final", "Final"] as const;
+export type PayoutType = (typeof PAYOUT_TYPES)[number];
+
+/** Cost and payouts entered on the New Pool form. */
+export interface PoolSettings {
+  costPerSquare: number | null;
+  payoutHalf: number | null;
+  payoutFinal: number | null;
+  payoutType: PayoutType;
+}
+
 export interface NewPoolInput {
   name: string;
   year: string;
-  /** The pool whose schedule, cost and payouts are copied; "" for blank weeks. */
+  /** The pool whose schedule is copied; "" for blank weeks 1-18. */
   sourcePoolId: string;
+  settings: PoolSettings;
 }
 
 const NEW_POOL_SCRIPT = "New Pool";
@@ -124,22 +140,57 @@ const ZNewPoolResult = z.object({
   message: z.string().optional(),
 });
 
+/** Writes the form's cost and payouts onto the new Pool Name record. */
+const savePoolSettings = async (
+  poolId: string,
+  settings: PoolSettings
+): Promise<void> => {
+  const record = await PoolNameLayout.findOne({
+    query: { PrimaryKey: `==${poolId}` },
+  });
+  await PoolNameLayout.update({
+    fieldData: {
+      "Cost per Square": settings.costPerSquare ?? "",
+      "Payout Final": settings.payoutFinal ?? "",
+      "Payout Half": settings.payoutHalf ?? "",
+      "Pool payouts": settings.payoutType,
+    },
+    recordId: Number(record.data.recordId),
+  });
+};
+
 /**
  * Builds a whole pool through the New Pool script: the Pool Name record, 100
  * placeholder entrants, the copied schedule, empty week numbers and every
- * square, in one FileMaker transaction. Resolves with the new pool's key.
+ * square, in one FileMaker transaction. Then saves the cost and payouts
+ * entered on the form, which the script would otherwise copy from the source
+ * pool. Resolves with the new pool's key.
  */
 export const useCreatePool = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: NewPoolInput): Promise<string> => {
-      const raw: unknown = await fmFetch(NEW_POOL_SCRIPT, input);
+    mutationFn: async ({
+      settings,
+      ...scriptInput
+    }: NewPoolInput): Promise<string> => {
+      const raw: unknown = await fmFetch(NEW_POOL_SCRIPT, scriptInput);
       const result = ZNewPoolResult.parse(
         typeof raw === "string" ? JSON.parse(raw) : raw
       );
       const poolId = result.data?.poolId;
       if (result.errorCode !== 0 || !poolId) {
         throw new Error(result.message ?? "The New Pool script failed.");
+      }
+      try {
+        await savePoolSettings(poolId, settings);
+      } catch (error) {
+        // The pool exists by now; refresh the list so it shows either way.
+        await queryClient.invalidateQueries({ queryKey: POOLS_KEY });
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `The pool was created, but its cost and payouts were not saved (${reason}). Set them on the Pool Name layout.`,
+          { cause: error }
+        );
       }
       return poolId;
     },

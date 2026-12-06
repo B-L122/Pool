@@ -2,7 +2,9 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import type { Pool } from "@/lib/pool";
-import { useCreatePool } from "@/lib/pool-data";
+import { formatMoney, paysHalf } from "@/lib/pool";
+import type { PayoutType, PoolSettings } from "@/lib/pool-data";
+import { PAYOUT_TYPES, useCreatePool } from "@/lib/pool-data";
 
 const inputClass =
   "bg-pool-surface border-pool-line text-pool-text placeholder:text-pool-muted focus:border-pool-match h-8 rounded-md border px-2 text-sm outline-none";
@@ -11,6 +13,79 @@ const currentYear = (): string => String(new Date().getFullYear());
 
 const poolLabel = (pool: Pool): string =>
   pool.year ? `${pool.name || "Untitled pool"} · ${pool.year}` : pool.name;
+
+const PAYOUT_TYPE_LABELS: Record<PayoutType, string> = {
+  Final: "Final only",
+  "Haft/Final": "Halftime and final",
+};
+
+/** Money fields as typed: kept as text so a field can be left empty. */
+interface MoneyFields {
+  costPerSquare: string;
+  payoutHalf: string;
+  payoutFinal: string;
+  payoutType: PayoutType;
+}
+
+const moneyText = (value: number | null): string =>
+  value === null ? "" : String(value);
+
+/** The form starts with the source pool's cost and payouts, or blanks. */
+const moneyFrom = (source: Pool | undefined): MoneyFields => ({
+  costPerSquare: moneyText(source?.costPerSquare ?? null),
+  payoutFinal: moneyText(source?.payoutFinal ?? null),
+  payoutHalf: moneyText(source?.payoutHalf ?? null),
+  payoutType: source && !paysHalf(source) ? "Final" : "Haft/Final",
+});
+
+const parseMoney = (text: string): number | null => {
+  const trimmed = text.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const value = Number(trimmed);
+  return Number.isFinite(value) && value >= 0 ? value : Number.NaN;
+};
+
+const toSettings = (money: MoneyFields): PoolSettings => ({
+  costPerSquare: parseMoney(money.costPerSquare),
+  payoutFinal: parseMoney(money.payoutFinal),
+  payoutHalf:
+    money.payoutType === "Final" ? null : parseMoney(money.payoutHalf),
+  payoutType: money.payoutType,
+});
+
+const SQUARES_PER_POOL = 100;
+
+interface MoneyInputProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+const MoneyInput = ({ label, value, onChange }: MoneyInputProps) => (
+  <label className="flex flex-1 flex-col gap-1 text-xs">
+    <span className="text-pool-muted">{label}</span>
+    <span className="relative">
+      <span
+        aria-hidden
+        className="text-pool-muted absolute top-1/2 left-2 -translate-y-1/2 text-sm"
+      >
+        $
+      </span>
+      <input
+        className={`${inputClass} w-full pl-5 tabular-nums`}
+        inputMode="decimal"
+        min="0"
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="0"
+        step="any"
+        type="number"
+        value={value}
+      />
+    </span>
+  </label>
+);
 
 interface NewPoolFormProps {
   pools: Pool[];
@@ -29,14 +104,43 @@ const NewPoolForm = ({
   const [name, setName] = useState("");
   const [year, setYear] = useState(currentYear);
   const [sourceId, setSourceId] = useState(defaultSourceId ?? "");
+  const [money, setMoney] = useState(() =>
+    moneyFrom(pools.find((pool) => pool.id === defaultSourceId))
+  );
+
+  const settings = toSettings(money);
+  const amounts = [
+    settings.costPerSquare,
+    settings.payoutHalf,
+    settings.payoutFinal,
+  ];
+  const hasBadAmount = amounts.some((amount) => Number.isNaN(amount));
+  const halfPaid = money.payoutType !== "Final";
+  const collected = (settings.costPerSquare ?? 0) * SQUARES_PER_POOL;
+  const perWeek =
+    (halfPaid ? (settings.payoutHalf ?? 0) : 0) + (settings.payoutFinal ?? 0);
+  const sourcePool = pools.find((pool) => pool.id === sourceId);
+
+  const setField = (field: keyof MoneyFields) => (value: string) =>
+    setMoney((current) => ({ ...current, [field]: value }));
+
+  const onSourceChange = (nextId: string) => {
+    setSourceId(nextId);
+    setMoney(moneyFrom(pools.find((pool) => pool.id === nextId)));
+  };
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) {
+    if (!name.trim() || hasBadAmount) {
       return;
     }
     createPool.mutate(
-      { name: name.trim(), sourcePoolId: sourceId, year: year.trim() },
+      {
+        name: name.trim(),
+        settings,
+        sourcePoolId: sourceId,
+        year: year.trim(),
+      },
       { onSuccess: onCreated }
     );
   };
@@ -87,7 +191,7 @@ const NewPoolForm = ({
           <span className="text-pool-muted">Copy schedule from</span>
           <select
             className={inputClass}
-            onChange={(event) => setSourceId(event.target.value)}
+            onChange={(event) => onSourceChange(event.target.value)}
             value={sourceId}
           >
             {pools.map((pool) => (
@@ -98,10 +202,60 @@ const NewPoolForm = ({
             <option value="">No schedule (blank weeks 1-18)</option>
           </select>
         </label>
+        <fieldset className="border-pool-line flex flex-col gap-3 rounded-md border p-3">
+          <legend className="text-pool-muted px-1 text-xs">
+            Cost and payouts
+            {sourcePool ? " · filled in from the schedule's pool" : ""}
+          </legend>
+          <div className="flex gap-2">
+            <MoneyInput
+              label="Cost per square"
+              onChange={setField("costPerSquare")}
+              value={money.costPerSquare}
+            />
+            <label className="flex flex-1 flex-col gap-1 text-xs">
+              <span className="text-pool-muted">Pays out</span>
+              <select
+                className={inputClass}
+                onChange={(event) => setField("payoutType")(event.target.value)}
+                value={money.payoutType}
+              >
+                {PAYOUT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {PAYOUT_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex gap-2">
+            {halfPaid ? (
+              <MoneyInput
+                label="Halftime payout"
+                onChange={setField("payoutHalf")}
+                value={money.payoutHalf}
+              />
+            ) : null}
+            <MoneyInput
+              label="Final payout"
+              onChange={setField("payoutFinal")}
+              value={money.payoutFinal}
+            />
+          </div>
+          {hasBadAmount ? (
+            <p className="text-destructive text-xs" role="alert">
+              Amounts must be zero or more.
+            </p>
+          ) : (
+            <p className="text-pool-muted text-xs tabular-nums">
+              {SQUARES_PER_POOL} squares collect {formatMoney(collected)}; each
+              week pays out {formatMoney(perWeek)}.
+            </p>
+          )}
+        </fieldset>
         <p className="text-pool-muted text-xs">
           Adds 100 entrants named Box 1-100, the games without scores, a square
-          for every entrant each week, and empty week numbers. Cost and payouts
-          are copied from the schedule&apos;s pool.
+          for every entrant each week, and empty week numbers.
         </p>
         {createPool.isError ? (
           <p className="text-destructive text-sm" role="alert">
@@ -121,7 +275,7 @@ const NewPoolForm = ({
           </button>
           <button
             className="bg-pool-match text-pool-digit rounded-md px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
-            disabled={createPool.isPending || !name.trim()}
+            disabled={createPool.isPending || !name.trim() || hasBadAmount}
             type="submit"
           >
             {createPool.isPending ? "Creating…" : "Create pool"}
