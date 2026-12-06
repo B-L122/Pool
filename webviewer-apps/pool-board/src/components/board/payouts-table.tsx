@@ -5,19 +5,33 @@ import { cn } from "@/lib/utils";
 interface PayoutCellsProps {
   line: PayoutLine;
   tone: "half" | "final";
+  /** Dollars each entrant has won so far this season. */
+  seasonWon: Map<number, number>;
 }
 
-const PayoutCells = ({ line, tone }: PayoutCellsProps) => {
+const PayoutCells = ({ line, tone, seasonWon }: PayoutCellsProps) => {
   let winner = <span className="text-pool-muted">–</span>;
   if (line.status === "paid") {
+    const season =
+      line.entrantId === undefined ? undefined : seasonWon.get(line.entrantId);
     winner = (
-      <span
-        className={cn(
-          "font-semibold",
-          tone === "half" ? "text-pool-half" : "text-pool-final"
+      <span className="flex flex-col leading-tight">
+        <span
+          className={cn(
+            "font-semibold",
+            tone === "half" ? "text-pool-half" : "text-pool-final"
+          )}
+        >
+          {line.name}
+        </span>
+        {season === undefined ? null : (
+          <span
+            className="text-pool-muted text-[11px] tabular-nums"
+            title={`${line.name} has won ${formatMoney(season)} this season`}
+          >
+            Season {formatMoney(season)}
+          </span>
         )}
-      >
-        {line.name}
       </span>
     );
   } else if (line.status === "unclaimed") {
@@ -25,7 +39,7 @@ const PayoutCells = ({ line, tone }: PayoutCellsProps) => {
   }
   return (
     <>
-      <td className="text-pool-muted px-2 py-1.5 text-center font-mono tabular-nums">
+      <td className="text-pool-muted px-2 py-1.5 text-center font-mono whitespace-nowrap tabular-nums">
         {line.digits ? `${line.digits[0]}–${line.digits[1]}` : ""}
       </td>
       <td className="px-2 py-1.5">{winner}</td>
@@ -39,6 +53,8 @@ const PayoutCells = ({ line, tone }: PayoutCellsProps) => {
 interface PayoutsTableProps {
   pool: Pool;
   summary: PayoutSummary;
+  /** Dollars each entrant has won so far this season. */
+  seasonWon: Map<number, number>;
   selectedGameId: number;
   onSelectWeek: (game: Game) => void;
 }
@@ -47,6 +63,7 @@ interface PayoutsTableProps {
 export const PayoutsTable = ({
   pool,
   summary,
+  seasonWon,
   selectedGameId,
   onSelectWeek,
 }: PayoutsTableProps) => {
@@ -121,8 +138,10 @@ export const PayoutsTable = ({
                   </span>
                   {teamNickname(game.away)} @ {teamNickname(game.home)}
                 </td>
-                {half ? <PayoutCells line={half} tone="half" /> : null}
-                <PayoutCells line={final} tone="final" />
+                {half ? (
+                  <PayoutCells line={half} seasonWon={seasonWon} tone="half" />
+                ) : null}
+                <PayoutCells line={final} seasonWon={seasonWon} tone="final" />
                 <td className="px-2 py-1.5 text-right font-mono font-semibold tabular-nums">
                   {total > 0 ? formatMoney(total) : ""}
                 </td>

@@ -106,6 +106,10 @@ const Board = ({ data, pool, picker }: BoardProps) => {
       buildLeaderboard(games, squaresByGame, entrantsById, poolPrizes(pool)),
     [games, squaresByGame, entrantsById, pool]
   );
+  const seasonWon = useMemo(
+    () => new Map(leaderboard.map((row) => [row.entrantId, row.won])),
+    [leaderboard]
+  );
   const payouts = useMemo(
     () => buildPayouts(pool, games, squaresByGame, entrantsById),
     [pool, games, squaresByGame, entrantsById]
@@ -249,6 +253,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
       <PayoutsTable
         onSelectWeek={selectGame}
         pool={pool}
+        seasonWon={seasonWon}
         selectedGameId={game.id}
         summary={payouts}
       />
