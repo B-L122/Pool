@@ -44,9 +44,9 @@ export interface Square {
 }
 
 /**
- * One week's header numbers from the WeekNumbers table. `home` runs down the
- * side (rows 1-10) and `away` across the top (columns 1-10), as written on the
- * pool sheet.
+ * One week's header numbers from the WeekNumbers table. `home` runs across the
+ * top (columns 1-10) and `away` down the side (rows 1-10), matching the board's
+ * team labels.
  */
 export interface WeekNumbers {
   week: number;
@@ -195,14 +195,15 @@ export const boardAxes = (squares: Square[]): BoardAxes => {
 /**
  * The header digits for a week: taken from the WeekNumbers table when it has a
  * complete row for the week, otherwise read off the squares (see `boardAxes`).
- * The sheet's Home numbers are the board's rows, its Away numbers the columns.
+ * The sheet's Home numbers run across the top (columns, home team), its Away
+ * numbers down the side (rows, away team).
  */
 export const weekAxes = (
   numbers: WeekNumbers | undefined,
   squares: Square[]
 ): BoardAxes =>
   numbers && isEveryDigitOnce(numbers.home) && isEveryDigitOnce(numbers.away)
-    ? { columns: numbers.away, rows: numbers.home }
+    ? { columns: numbers.home, rows: numbers.away }
     : boardAxes(squares);
 
 export interface LeaderRow {
