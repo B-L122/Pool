@@ -254,6 +254,39 @@ export const buildLeaderboard = (
   );
 };
 
+export type LeaderSortKey = "name" | "half" | "final" | "total";
+
+export interface LeaderSort {
+  key: LeaderSortKey;
+  descending: boolean;
+}
+
+/** The order the leaderboard opens in: most total wins first. */
+export const DEFAULT_LEADER_SORT: LeaderSort = {
+  descending: true,
+  key: "total",
+};
+
+/** Numbers start high-to-low, names A-Z, on a column's first click. */
+export const firstSortDirection = (key: LeaderSortKey): boolean =>
+  key !== "name";
+
+/**
+ * Orders leaders by the chosen column. Ties keep the default order: more
+ * total wins, then more final wins, then name.
+ */
+export const sortLeaders = (
+  rows: LeaderRow[],
+  { key, descending }: LeaderSort
+): LeaderRow[] => {
+  const byDefault = (a: LeaderRow, b: LeaderRow): number =>
+    b.total - a.total || b.final - a.final || a.name.localeCompare(b.name);
+  const byKey = (a: LeaderRow, b: LeaderRow): number =>
+    key === "name" ? a.name.localeCompare(b.name) : a[key] - b[key];
+  const direction = descending ? -1 : 1;
+  return rows.toSorted((a, b) => direction * byKey(a, b) || byDefault(a, b));
+};
+
 /** "NEW ENGLAND PATRIOTS" -> "Patriots"; keeps the nickname for tight spaces. */
 export const teamNickname = (team: string): string =>
   team.trim().split(/\s+/u).at(-1) ?? team;

@@ -1,7 +1,22 @@
 import { useState } from "react";
 
-import type { Entrant, Game, GameWinners, LeaderRow, Square } from "@/lib/pool";
-import { digitLabel, findWinners, lastDigit } from "@/lib/pool";
+import type {
+  Entrant,
+  Game,
+  GameWinners,
+  LeaderRow,
+  LeaderSort,
+  LeaderSortKey,
+  Square,
+} from "@/lib/pool";
+import {
+  DEFAULT_LEADER_SORT,
+  digitLabel,
+  findWinners,
+  firstSortDirection,
+  lastDigit,
+  sortLeaders,
+} from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
 const LEADERBOARD_SIZE = 8;
@@ -94,6 +109,46 @@ export const WinnersPanel = ({
   </Panel>
 );
 
+interface SortHeaderProps {
+  label: string;
+  title: string;
+  sortKey: LeaderSortKey;
+  sort: LeaderSort;
+  onSort: (key: LeaderSortKey) => void;
+  className?: string;
+}
+
+const SortHeader = ({
+  label,
+  title,
+  sortKey,
+  sort,
+  onSort,
+  className,
+}: SortHeaderProps) => {
+  const isActive = sort.key === sortKey;
+  let arrow = "";
+  if (isActive) {
+    arrow = sort.descending ? " ▼" : " ▲";
+  }
+  return (
+    <button
+      aria-pressed={isActive}
+      className={cn(
+        "flex items-center",
+        isActive ? "text-pool-text" : "text-pool-muted hover:text-pool-text",
+        className
+      )}
+      onClick={() => onSort(sortKey)}
+      title={title}
+      type="button"
+    >
+      {label}
+      {arrow}
+    </button>
+  );
+};
+
 interface LeaderboardPanelProps {
   rows: LeaderRow[];
   onSelectEntrant: (entrantId: number) => void;
@@ -104,12 +159,57 @@ export const LeaderboardPanel = ({
   onSelectEntrant,
 }: LeaderboardPanelProps) => {
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? rows : rows.slice(0, LEADERBOARD_SIZE);
+  const [sort, setSort] = useState<LeaderSort>(DEFAULT_LEADER_SORT);
+  const sorted = sortLeaders(rows, sort);
+  const visible = showAll ? sorted : sorted.slice(0, LEADERBOARD_SIZE);
+  const onSort = (key: LeaderSortKey) =>
+    setSort((current) =>
+      current.key === key
+        ? { descending: !current.descending, key }
+        : { descending: firstSortDirection(key), key }
+    );
   return (
     <Panel title="Season leaders">
       {rows.length === 0 ? (
         <p className="text-pool-muted text-xs">No winners yet.</p>
       ) : (
+        <div className="border-pool-line mb-1 flex items-center justify-between gap-2 border-b px-1 pb-1 text-[10px] font-semibold tracking-wider uppercase">
+          <SortHeader
+            label="Name"
+            onSort={onSort}
+            sort={sort}
+            sortKey="name"
+            title="Sort by name"
+          />
+          <span className="flex shrink-0 items-center gap-1.5 font-mono">
+            <SortHeader
+              className="min-w-[2ch] justify-center"
+              label="H"
+              onSort={onSort}
+              sort={sort}
+              sortKey="half"
+              title="Sort by halftime wins"
+            />
+            <SortHeader
+              className="min-w-[2ch] justify-center"
+              label="F"
+              onSort={onSort}
+              sort={sort}
+              sortKey="final"
+              title="Sort by final wins"
+            />
+            <SortHeader
+              className="min-w-[2.5ch] justify-end"
+              label="Tot"
+              onSort={onSort}
+              sort={sort}
+              sortKey="total"
+              title="Sort by total wins"
+            />
+          </span>
+        </div>
+      )}
+      {rows.length === 0 ? null : (
         <ol className="flex flex-col">
           {visible.map((row) => (
             <li key={row.entrantId}>
