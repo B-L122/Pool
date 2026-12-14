@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build --configLoader runner",
     "build:deploy": "pnpm run build && pnpm run deploy",
     "check": "ultracite check",
     "deploy": "adk deploy",
-    "dev": "vite",
+    "dev": "vite --configLoader runner",
     "fix": "ultracite fix",
     "format": "ultracite fix .",
     "lint": "ultracite check .",
