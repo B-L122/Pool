@@ -83,22 +83,27 @@ interface WinnersPanelProps {
   game: Game;
   winners: GameWinners;
   entrantsById: Map<number, Entrant>;
+  /** False for a "Final" pool: only the final winner shows. */
+  showHalf: boolean;
 }
 
 export const WinnersPanel = ({
   game,
   winners,
   entrantsById,
+  showHalf,
 }: WinnersPanelProps) => (
   <Panel title={`Week ${game.week} winners`}>
-    <WinnerLine
-      away={game.halfAway}
-      entrantsById={entrantsById}
-      home={game.halfHome}
-      label="Halftime"
-      tone="half"
-      winner={winners.half}
-    />
+    {showHalf ? (
+      <WinnerLine
+        away={game.halfAway}
+        entrantsById={entrantsById}
+        home={game.halfHome}
+        label="Halftime"
+        tone="half"
+        winner={winners.half}
+      />
+    ) : null}
     <WinnerLine
       away={game.finalAway}
       entrantsById={entrantsById}
@@ -153,11 +158,14 @@ const SortHeader = ({
 interface LeaderboardPanelProps {
   rows: LeaderRow[];
   onSelectEntrant: (entrantId: number) => void;
+  /** False for a "Final" pool: the halftime-wins column is hidden. */
+  showHalf: boolean;
 }
 
 export const LeaderboardPanel = ({
   rows,
   onSelectEntrant,
+  showHalf,
 }: LeaderboardPanelProps) => {
   const [showAll, setShowAll] = useState(false);
   const [sort, setSort] = useState<LeaderSort>(DEFAULT_LEADER_SORT);
@@ -183,14 +191,16 @@ export const LeaderboardPanel = ({
             title="Sort by name"
           />
           <span className="flex shrink-0 items-center gap-1.5 font-mono">
-            <SortHeader
-              className="min-w-[2ch] justify-center"
-              label="H"
-              onSort={onSort}
-              sort={sort}
-              sortKey="half"
-              title="Sort by halftime wins"
-            />
+            {showHalf ? (
+              <SortHeader
+                className="min-w-[2ch] justify-center"
+                label="H"
+                onSort={onSort}
+                sort={sort}
+                sortKey="half"
+                title="Sort by halftime wins"
+              />
+            ) : null}
             <SortHeader
               className="min-w-[2ch] justify-center"
               label="F"
@@ -230,9 +240,11 @@ export const LeaderboardPanel = ({
               >
                 <span className="text-pool-text truncate">{row.name}</span>
                 <span className="flex shrink-0 items-center gap-1.5 font-mono text-xs tabular-nums">
-                  <span className="text-pool-half" title="Halftime wins">
-                    {row.half}H
-                  </span>
+                  {showHalf ? (
+                    <span className="text-pool-half" title="Halftime wins">
+                      {row.half}H
+                    </span>
+                  ) : null}
                   <span className="text-pool-final" title="Final wins">
                     {row.final}F
                   </span>

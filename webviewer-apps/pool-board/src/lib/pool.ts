@@ -333,6 +333,16 @@ export const formatGameDate = (value: string): string => {
 export const paysHalf = (pool: Pool): boolean =>
   /\bha(?:lf|ft)\b/iu.test(pool.payoutType);
 
+/**
+ * A game as a Final pool sees it: halftime scores dropped, so no halftime
+ * winner, halftime-only status or halftime win shows anywhere on the board.
+ */
+export const finalOnly = (game: Game): Game => ({
+  ...game,
+  halfAway: null,
+  halfHome: null,
+});
+
 /** A Half/Final pool pays both prizes; a Final pool pays the final only. */
 export const poolPrizes = (pool: Pool): Prizes => ({
   final: pool.payoutFinal ?? 0,

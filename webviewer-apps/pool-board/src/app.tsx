@@ -18,7 +18,9 @@ import {
   buildPayouts,
   poolPrizes,
   defaultGame,
+  finalOnly,
   findWinners,
+  paysHalf,
   weekAxes,
 } from "@/lib/pool";
 import type { PoolData } from "@/lib/pool-data";
@@ -80,7 +82,13 @@ const PoolHeader = ({
 );
 
 const Board = ({ data, pool, picker }: BoardProps) => {
-  const { entrants, games, squares, weekNumbers } = data;
+  const { entrants, squares, weekNumbers } = data;
+  // A "Final" pool shows final scores only; halftime is hidden everywhere.
+  const showHalf = paysHalf(pool);
+  const games = useMemo(
+    () => (showHalf ? data.games : data.games.map(finalOnly)),
+    [data.games, showHalf]
+  );
   const [selectedGameId, setSelectedGameId] = useState<number | undefined>();
   const [selectedEntrantId, setSelectedEntrantId] = useState<
     number | undefined
@@ -213,7 +221,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
         </p>
       ) : null}
 
-      <Scoreboard game={game} onSave={onSaveScore} />
+      <Scoreboard game={game} onSave={onSaveScore} showHalf={showHalf} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <SquaresGrid
@@ -230,6 +238,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           <WinnersPanel
             entrantsById={entrantsById}
             game={game}
+            showHalf={showHalf}
             winners={winners}
           />
           {selectedEntrant ? (
@@ -246,6 +255,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           <LeaderboardPanel
             onSelectEntrant={setSelectedEntrantId}
             rows={leaderboard}
+            showHalf={showHalf}
           />
         </aside>
       </div>
@@ -259,9 +269,12 @@ const Board = ({ data, pool, picker }: BoardProps) => {
       />
 
       <footer className="text-pool-muted flex flex-wrap gap-4 text-xs">
-        <span className="flex items-center gap-1.5">
-          <span className="bg-pool-half size-2.5 rounded-sm" /> Halftime winner
-        </span>
+        {showHalf ? (
+          <span className="flex items-center gap-1.5">
+            <span className="bg-pool-half size-2.5 rounded-sm" /> Halftime
+            winner
+          </span>
+        ) : null}
         <span className="flex items-center gap-1.5">
           <span className="bg-pool-final size-2.5 rounded-sm" /> Final winner
         </span>

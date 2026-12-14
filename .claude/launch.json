@@ -4,7 +4,7 @@
     {
       "name": "pool-board",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--dir", "webviewer-apps/pool-board", "run", "dev"],
+      "runtimeArgs": ["--dir", "webviewer-apps/pool-board", "run", "dev", "--configLoader", "runner"],
       "port": 5175
     }
   ]
