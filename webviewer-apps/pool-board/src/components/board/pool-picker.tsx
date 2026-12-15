@@ -56,6 +56,15 @@ const toSettings = (money: MoneyFields): PoolSettings => ({
 });
 
 const SQUARES_PER_POOL = 100;
+const DEFAULT_TOTAL_GAMES = "18";
+const WHOLE_NUMBER = /^\d+$/u;
+
+/** A whole number of 1 or more, or NaN for anything else. */
+const parseTotalGames = (text: string): number => {
+  const trimmed = text.trim();
+  const value = WHOLE_NUMBER.test(trimmed) ? Number(trimmed) : Number.NaN;
+  return value >= 1 ? value : Number.NaN;
+};
 
 interface MoneyInputProps {
   label: string;
@@ -104,6 +113,9 @@ const NewPoolForm = ({
   const [name, setName] = useState("");
   const [year, setYear] = useState(currentYear);
   const [sourceId, setSourceId] = useState(defaultSourceId ?? "");
+  const [totalGamesText, setTotalGamesText] = useState(DEFAULT_TOTAL_GAMES);
+  const totalGames = parseTotalGames(totalGamesText);
+  const hasBadTotalGames = Number.isNaN(totalGames);
   const [money, setMoney] = useState(() =>
     moneyFrom(pools.find((pool) => pool.id === defaultSourceId))
   );
@@ -131,7 +143,7 @@ const NewPoolForm = ({
 
   const onSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || hasBadAmount) {
+    if (!name.trim() || hasBadAmount || hasBadTotalGames) {
       return;
     }
     createPool.mutate(
@@ -139,6 +151,7 @@ const NewPoolForm = ({
         name: name.trim(),
         settings,
         sourcePoolId: sourceId,
+        totalGames,
         year: year.trim(),
       },
       { onSuccess: onCreated }
@@ -199,8 +212,26 @@ const NewPoolForm = ({
                 {poolLabel(pool)}
               </option>
             ))}
-            <option value="">No schedule (blank weeks 1-18)</option>
+            <option value="">No schedule (blank weeks)</option>
           </select>
+        </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-pool-muted">Total games</span>
+          <input
+            className={`${inputClass} w-24 tabular-nums`}
+            inputMode="numeric"
+            min="1"
+            onChange={(event) => setTotalGamesText(event.target.value)}
+            required
+            step="1"
+            type="number"
+            value={totalGamesText}
+          />
+          {hasBadTotalGames ? (
+            <span className="text-destructive" role="alert">
+              Enter a whole number of 1 or more.
+            </span>
+          ) : null}
         </label>
         <fieldset className="border-pool-line flex flex-col gap-3 rounded-md border p-3">
           <legend className="text-pool-muted px-1 text-xs">
@@ -275,7 +306,12 @@ const NewPoolForm = ({
           </button>
           <button
             className="bg-pool-match text-pool-digit rounded-md px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
-            disabled={createPool.isPending || !name.trim() || hasBadAmount}
+            disabled={
+              createPool.isPending ||
+              !name.trim() ||
+              hasBadAmount ||
+              hasBadTotalGames
+            }
             type="submit"
           >
             {createPool.isPending ? "Creating…" : "Create pool"}

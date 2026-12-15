@@ -126,8 +126,13 @@ export interface PoolSettings {
 export interface NewPoolInput {
   name: string;
   year: string;
-  /** The pool whose schedule is copied; "" for blank weeks 1-18. */
+  /** The pool whose schedule is copied; "" for blank weeks. */
   sourcePoolId: string;
+  /**
+   * How many games to create: the first ones of the copied schedule (never
+   * more than it has), or blank weeks 1 to this number.
+   */
+  totalGames: number;
   settings: PoolSettings;
 }
 
