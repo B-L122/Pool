@@ -288,6 +288,43 @@ export const usePoolData = (poolId: string | undefined) =>
     queryKey: poolKey(poolId ?? ""),
   });
 
+const UPDATE_SCORES_SCRIPT = "Update NFL Scores";
+
+// What the Update NFL Scores script exits with. errorCode 1 means some weeks
+// could not be downloaded; the message names them.
+const ZUpdateScoresResult = z.object({
+  errorCode: z.coerce.number(),
+  message: z.string().optional(),
+});
+
+export interface UpdateScoresResult {
+  ok: boolean;
+  message: string;
+}
+
+/**
+ * Downloads NFL scores from ESPN through the Update NFL Scores script, which
+ * writes them into NFL Schedule and every pool's linked games, then reloads
+ * every pool's board. "noDialog" stops the script from opening its own OK
+ * dialog, which would hold the call until someone clicked it.
+ */
+export const useUpdateScores = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<UpdateScoresResult> => {
+      const raw: unknown = await fmFetch(UPDATE_SCORES_SCRIPT, "noDialog");
+      const result = ZUpdateScoresResult.parse(
+        typeof raw === "string" ? JSON.parse(raw) : raw
+      );
+      return {
+        message: result.message ?? "Scores updated.",
+        ok: result.errorCode === 0,
+      };
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["pool"] }),
+  });
+};
+
 const SCORE_FIELD_NAMES = {
   finalAway: "Score_FinalAway",
   finalHome: "Score_FinalHome",
