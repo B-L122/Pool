@@ -1,5 +1,6 @@
 import { globalSettings } from "@adk/fmdapi";
-import { RefreshCw, Search, X } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { ListOrdered, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { PayoutsTable } from "@/components/board/payouts-table";
@@ -102,6 +103,20 @@ const UpdateScoresButton = ({
     {pending ? "Updating…" : "Update Scores"}
   </button>
 );
+
+const StandingsButton = () => {
+  const navigate = useNavigate();
+  return (
+    <button
+      className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
+      onClick={() => navigate({ to: "/standings" })}
+      type="button"
+    >
+      <ListOrdered aria-hidden className="size-3.5" />
+      Standings
+    </button>
+  );
+};
 
 const UpdateScoresMessage = ({
   ok,
@@ -265,6 +280,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           onClick={() => updateScores.mutate()}
           pending={updateScores.isPending}
         />
+        <StandingsButton />
       </PoolHeader>
 
       {updateScores.isSuccess ? (

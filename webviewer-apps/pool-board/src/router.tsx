@@ -11,6 +11,7 @@ import { z } from "zod/v4";
 
 import App from "./app";
 import { QueryDemoPage } from "./routes/query-demo";
+import { StandingsPage } from "./routes/standings";
 
 const RootLayout = () => (
   <div className="bg-background text-foreground min-h-screen">
@@ -52,7 +53,17 @@ const queryDemoRoute = createRoute({
   path: "/query",
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, queryDemoRoute]);
+const standingsRoute = createRoute({
+  component: StandingsPage,
+  getParentRoute: () => rootRoute,
+  path: "/standings",
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  queryDemoRoute,
+  standingsRoute,
+]);
 
 const isFileMakerUnavailableError = (error: unknown) =>
   error instanceof Error &&

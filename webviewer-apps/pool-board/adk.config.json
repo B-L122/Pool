@@ -26,6 +26,14 @@
       {
         "layoutName": "API_PoolName",
         "schemaName": "PoolName"
+      },
+      {
+        "layoutName": "NFL Schedule",
+        "schemaName": "NFLSchedule"
+      },
+      {
+        "layoutName": "NFL teams info",
+        "schemaName": "NFLTeam"
       }
     ],
     "fileName": "Pool"

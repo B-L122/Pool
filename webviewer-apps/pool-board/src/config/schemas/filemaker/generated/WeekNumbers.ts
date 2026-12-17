@@ -6,7 +6,7 @@ import { z } from "zod/v4";
 
 // @generated
 // prettier-ignore
-export const ZVLPoolName = z.enum(["E1CE8204-53BF-4F6B-99C3-F1DC46279258", "C981CB2C-ACF2-4BDA-B6AF-5AD71D176B8B"]);
+export const ZVLPoolName = z.enum(["E1CE8204-53BF-4F6B-99C3-F1DC46279258", "9A15689B-4D9E-4DEA-9F0C-5FC271AE3E7A", "2FA15864-9D5B-2E4D-93BC-A252A2F1065A", "C981CB2C-ACF2-4BDA-B6AF-5AD71D176B8B"]);
 
 export type TVLPoolName = z.infer<typeof ZVLPoolName>;
 
