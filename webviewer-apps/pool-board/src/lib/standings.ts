@@ -228,6 +228,41 @@ export const buildStandings = ({
     }));
 };
 
+export interface SeededRow {
+  seed: number;
+  /** "East", "North", "South" or "West". */
+  division: string;
+  row: StandingRow;
+}
+
+/** How many teams in each conference make the playoffs. */
+export const PLAYOFF_SPOTS = 7;
+
+const tag = (division: string, row: StandingRow) => ({
+  division: division.split(" ")[1] ?? division,
+  row,
+});
+
+/**
+ * A conference's 16 teams in seed order, the NFL way: the four division
+ * leaders are seeds 1-4 by record, then everyone else by record, so seeds
+ * 5-7 are the wild cards.
+ */
+export const seedConference = ({
+  divisions,
+}: ConferenceStandings): SeededRow[] => {
+  const leaders = divisions
+    .filter((item) => item.rows.length > 0)
+    .map((item) => tag(item.division, item.rows[0] as StandingRow));
+  const others = divisions.flatMap((item) =>
+    item.rows.slice(1).map((row) => tag(item.division, row))
+  );
+  return [
+    ...leaders.toSorted((a, b) => byRecord(a.row, b.row)),
+    ...others.toSorted((a, b) => byRecord(a.row, b.row)),
+  ].map((item, index) => ({ ...item, seed: index + 1 }));
+};
+
 /** ".750", "1.000", ".000" — the way standings print a percentage. */
 export const formatPct = (pct: number) =>
   pct.toFixed(3).replace(/^0(?=\.)/u, "");

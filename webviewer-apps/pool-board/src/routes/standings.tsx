@@ -1,9 +1,19 @@
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import { useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 
-import type { DivisionStandings, StandingRow } from "@/lib/standings";
-import { buildStandings, formatPct, useStandingsData } from "@/lib/standings";
+import type {
+  ConferenceStandings,
+  DivisionStandings,
+  StandingRow,
+} from "@/lib/standings";
+import {
+  buildStandings,
+  formatPct,
+  PLAYOFF_SPOTS,
+  seedConference,
+  useStandingsData,
+} from "@/lib/standings";
 import { cn } from "@/lib/utils";
 
 const HEADERS = ["W", "L", "T", "Pct", "PF", "PA", "Diff", "Strk"] as const;
@@ -20,9 +30,15 @@ const streakTone = (streak: string) => {
   return "text-pool-muted";
 };
 
-const TeamRow = ({ row }: { row: StandingRow }) => (
-  <tr className="border-pool-line border-t">
-    <td className="px-2 py-1.5 font-medium whitespace-nowrap">{row.team}</td>
+type View = "division" | "conference";
+
+const VIEW_OPTIONS: { value: View; label: string }[] = [
+  { label: "By division", value: "division" },
+  { label: "By conference", value: "conference" },
+];
+
+const StatCells = ({ row }: { row: StandingRow }) => (
+  <>
     <td className="px-1.5 py-1.5 text-right font-mono tabular-nums">
       {row.wins}
     </td>
@@ -58,7 +74,24 @@ const TeamRow = ({ row }: { row: StandingRow }) => (
     >
       {row.streak || "–"}
     </td>
+  </>
+);
+
+const TeamRow = ({ row }: { row: StandingRow }) => (
+  <tr className="border-pool-line border-t">
+    <td className="px-2 py-1.5 font-medium whitespace-nowrap">{row.team}</td>
+    <StatCells row={row} />
   </tr>
+);
+
+const StatHeaders = () => (
+  <>
+    {HEADERS.map((header) => (
+      <th className="px-1.5 py-1 text-right font-medium" key={header}>
+        {header}
+      </th>
+    ))}
+  </>
 );
 
 const DivisionTable = ({ division }: { division: DivisionStandings }) => (
@@ -71,11 +104,7 @@ const DivisionTable = ({ division }: { division: DivisionStandings }) => (
         <thead>
           <tr className="text-pool-muted text-[11px]">
             <th className="px-2 py-1 text-left font-medium">Team</th>
-            {HEADERS.map((header) => (
-              <th className="px-1.5 py-1 text-right font-medium" key={header}>
-                {header}
-              </th>
-            ))}
+            <StatHeaders />
           </tr>
         </thead>
         <tbody>
@@ -88,10 +117,78 @@ const DivisionTable = ({ division }: { division: DivisionStandings }) => (
   </section>
 );
 
+/** Seeds, Team, Div and the 8 stat columns. */
+const CONFERENCE_COLUMNS = 3 + HEADERS.length;
+
+const ConferenceTable = ({
+  conference,
+}: {
+  conference: ConferenceStandings;
+}) => {
+  const seeded = seedConference(conference);
+  return (
+    <section className="border-pool-line bg-pool-surface rounded-xl border p-3.5">
+      <h2 className="text-base font-semibold tracking-tight">
+        {conference.conference}
+      </h2>
+      <p className="text-pool-muted mb-1 text-[11px]">
+        Seeds 1–4 are division leaders · 5–7 are wild cards
+      </p>
+      <div className="overflow-x-auto">
+        {/* Two more columns than a division table, so cells sit a little closer. */}
+        <table className="w-full text-sm [&_td]:px-1 [&_th]:px-1">
+          <thead>
+            <tr className="text-pool-muted text-[11px]">
+              <th className="px-1.5 py-1 text-right font-medium">#</th>
+              <th className="px-2 py-1 text-left font-medium">Team</th>
+              <th className="px-1.5 py-1 text-left font-medium">Div</th>
+              <StatHeaders />
+            </tr>
+          </thead>
+          <tbody>
+            {seeded.map((item) => (
+              <Fragment key={item.row.team}>
+                <tr
+                  className={cn(
+                    "border-pool-line border-t",
+                    item.seed > PLAYOFF_SPOTS && "text-pool-muted"
+                  )}
+                >
+                  <td className="px-1.5 py-1.5 text-right font-mono tabular-nums">
+                    {item.seed}
+                  </td>
+                  <td className="px-2 py-1.5 font-medium whitespace-nowrap">
+                    {item.row.team}
+                  </td>
+                  <td className="text-pool-muted px-1.5 py-1.5">
+                    {item.division.charAt(0)}
+                  </td>
+                  <StatCells row={item.row} />
+                </tr>
+                {item.seed === PLAYOFF_SPOTS ? (
+                  <tr>
+                    <td className="px-0 py-1" colSpan={CONFERENCE_COLUMNS}>
+                      <div className="text-pool-match flex items-center gap-2 text-[10px] font-semibold tracking-wider uppercase">
+                        <span className="border-pool-match flex-1 border-t-2 border-dashed" />
+                        Playoff line
+                        <span className="border-pool-match flex-1 border-t-2 border-dashed" />
+                      </div>
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong.";
 
-const StandingsBody = () => {
+const StandingsBody = ({ view }: { view: View }) => {
   const standings = useStandingsData();
   const conferences = useMemo(
     () => (standings.data ? buildStandings(standings.data) : []),
@@ -133,18 +230,29 @@ const StandingsBody = () => {
         {lastWeek > 0 ? ` · through week ${lastWeek}` : ""} · ties broken by
         point difference
       </p>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {conferences.map((conference) => (
-          <div className="flex flex-col gap-3" key={conference.conference}>
-            <h2 className="text-base font-semibold tracking-tight">
-              {conference.conference}
-            </h2>
-            {conference.divisions.map((division) => (
-              <DivisionTable division={division} key={division.division} />
-            ))}
-          </div>
-        ))}
-      </div>
+      {view === "conference" ? (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          {conferences.map((conference) => (
+            <ConferenceTable
+              conference={conference}
+              key={conference.conference}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {conferences.map((conference) => (
+            <div className="flex flex-col gap-3" key={conference.conference}>
+              <h2 className="text-base font-semibold tracking-tight">
+                {conference.conference}
+              </h2>
+              {conference.divisions.map((division) => (
+                <DivisionTable division={division} key={division.division} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 };
@@ -152,6 +260,7 @@ const StandingsBody = () => {
 /** NFL standings by conference and division, from NFL Schedule's final games. */
 export const StandingsPage = () => {
   const navigate = useNavigate();
+  const [view, setView] = useState<View>("division");
   return (
     <main className="bg-pool-bg text-pool-text min-h-screen px-3 py-4 sm:px-5">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
@@ -159,16 +268,39 @@ export const StandingsPage = () => {
           <h1 className="text-lg font-semibold tracking-tight">
             NFL Standings
           </h1>
-          <button
-            className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
-            onClick={() => navigate({ to: "/" })}
-            type="button"
-          >
-            <ArrowLeft aria-hidden className="size-3.5" />
-            Back to board
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <fieldset
+              aria-label="Standings view"
+              className="border-pool-line m-0 flex h-8 overflow-hidden rounded-md border p-0 text-sm"
+            >
+              {VIEW_OPTIONS.map((option) => (
+                <button
+                  aria-pressed={view === option.value}
+                  className={cn(
+                    "px-2.5",
+                    view === option.value
+                      ? "bg-pool-match text-pool-bg font-medium"
+                      : "hover:bg-pool-surface"
+                  )}
+                  key={option.value}
+                  onClick={() => setView(option.value)}
+                  type="button"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </fieldset>
+            <button
+              className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
+              onClick={() => navigate({ to: "/" })}
+              type="button"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              Back to board
+            </button>
+          </div>
         </header>
-        <StandingsBody />
+        <StandingsBody view={view} />
       </div>
     </main>
   );
