@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 
+import { ScheduleView } from "@/components/standings/schedule-view";
 import type {
   ConferenceStandings,
   DivisionStandings,
@@ -30,11 +31,12 @@ const streakTone = (streak: string) => {
   return "text-pool-muted";
 };
 
-type View = "division" | "conference";
+type View = "division" | "conference" | "schedule";
 
 const VIEW_OPTIONS: { value: View; label: string }[] = [
   { label: "By division", value: "division" },
   { label: "By conference", value: "conference" },
+  { label: "Schedule", value: "schedule" },
 ];
 
 const StatCells = ({ row }: { row: StandingRow }) => (
@@ -221,6 +223,10 @@ const StandingsBody = ({ view }: { view: View }) => {
     );
   }
 
+  if (view === "schedule") {
+    return <ScheduleView conferences={conferences} />;
+  }
+
   const lastWeek = Math.max(0, ...standings.data.games.map((g) => g.week));
 
   return (
@@ -266,7 +272,7 @@ export const StandingsPage = () => {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-lg font-semibold tracking-tight">
-            NFL Standings
+            {view === "schedule" ? "NFL Schedule" : "NFL Standings"}
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             <fieldset
