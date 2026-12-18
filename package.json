@@ -1,4 +1,7 @@
 {
-	"name": "Pool Project",
-	"private": true
+  "name": "Pool Project",
+  "private": true,
+  "dependencies": {
+    "@adk/fmdapi": "file:vendor/@adk/fmdapi"
+  }
 }

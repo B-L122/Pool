@@ -165,6 +165,10 @@ export interface FieldMetaData {
     notEmpty: boolean;
     numeric: boolean;
     repetitions: number;
+    /** First repetition the layout object shows. */
+    repetitionStart?: number;
+    /** Last repetition the layout object shows. */
+    repetitionEnd?: number;
     timeOfDay: boolean;
     valueList?: string;
 }

@@ -1,4 +1,4 @@
-<!-- BEGIN:filemaker-agent-rules v=0.18.0 sha256=4cdc84ef9aa3 -->
+<!-- BEGIN:filemaker-agent-rules v=0.19.0 sha256=4cdc84ef9aa3 -->
 # ADK project
 
 This is an ADK project. Its subject is a FileMaker file: schema, scripts and layouts. There is no JavaScript toolchain here — no `package.json`, no dependencies to install, no build step — until someone runs `adk app add`.

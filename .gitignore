@@ -16,3 +16,4 @@ ops/
 
 # TypeScript build cache
 tsconfig.tsbuildinfo
+!vendor/**/dist/
