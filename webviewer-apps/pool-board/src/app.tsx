@@ -13,13 +13,15 @@ import {
 } from "@/components/board/side-panel";
 import { SquaresGrid } from "@/components/board/squares-grid";
 import { WeekStrip } from "@/components/board/week-strip";
-import type { Entrant, Game, Pool, ScoreField, Square } from "@/lib/pool";
+import type { Entrant, Game, Pool, ScoreField } from "@/lib/pool";
 import {
+  boardSide,
   buildLeaderboard,
   buildPayouts,
   defaultGame,
   finalOnly,
   findWinners,
+  groupSquares,
   paysHalf,
   weekAxes,
 } from "@/lib/pool";
@@ -167,15 +169,11 @@ const Board = ({ data, pool, picker }: BoardProps) => {
     () => new Map(entrants.map((entrant) => [entrant.id, entrant])),
     [entrants]
   );
-  const squaresByGame = useMemo(() => {
-    const grouped = new Map<number, Square[]>();
-    for (const square of squares) {
-      const list = grouped.get(square.gameId) ?? [];
-      list.push(square);
-      grouped.set(square.gameId, list);
-    }
-    return grouped;
-  }, [squares]);
+  const side = boardSide(pool);
+  const squaresByGame = useMemo(
+    () => groupSquares(games, squares, weekNumbers, side),
+    [games, squares, weekNumbers, side]
+  );
   const payouts = useMemo(
     () => buildPayouts(pool, games, squaresByGame, entrantsById),
     [pool, games, squaresByGame, entrantsById]
@@ -230,7 +228,8 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   // come from the WeekNumbers table when the week has a row there.
   const axes = weekAxes(
     weekNumbers.find((item) => item.week === game.week),
-    gameSquares
+    gameSquares,
+    side
   );
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
@@ -314,6 +313,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           onSelect={(square) => setSelectedEntrantId(square.entrantId)}
           searchTerm={searchTerm}
           selectedSquareId={selectedSquare?.id}
+          side={side}
           squares={gameSquares}
           winners={winners}
         />

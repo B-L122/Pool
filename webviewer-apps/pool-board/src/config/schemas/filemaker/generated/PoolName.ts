@@ -14,6 +14,7 @@ export const ZPoolName = z.object({
     "Payout Half": z.union([z.string(), z.number()]),
     "Payout Final": z.union([z.string(), z.number()]),
     "Pool payouts": z.string(),
+    "Total Squares": z.union([z.string(), z.number()]),
   });
 
 export type TPoolName = z.infer<typeof ZPoolName>;

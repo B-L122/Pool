@@ -1,5 +1,5 @@
 import type { BoardAxes, Entrant, Game, GameWinners, Square } from "@/lib/pool";
-import { cellPosition, digitLabel, teamNickname } from "@/lib/pool";
+import { cellPosition, digitsLabel, teamNickname } from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
 interface SquaresGridProps {
@@ -11,7 +11,15 @@ interface SquaresGridProps {
   selectedSquareId: number | undefined;
   searchTerm: string;
   onSelect: (square: Square) => void;
+  /** Cells across and down: 10, or 5 on a 25-square board. */
+  side: number;
 }
+
+// Tailwind needs whole class names, so each board size spells its own.
+const GRID_COLUMNS: Record<number, string> = {
+  10: "grid-cols-[1.25rem_repeat(10,minmax(0,1fr))]",
+  5: "grid-cols-[2.25rem_repeat(5,minmax(0,1fr))]",
+};
 
 const cellTone = (isHalf: boolean, isFinal: boolean): string => {
   if (isHalf && isFinal) {
@@ -48,7 +56,9 @@ export const SquaresGrid = ({
   selectedSquareId,
   searchTerm,
   onSelect,
+  side,
 }: SquaresGridProps) => {
+  const isSmall = side < 10;
   // Each name keeps the box its position gives it; the headers carry the digits.
   const byPosition = new Map(
     squares.map((square) => [square.position, square])
@@ -68,16 +78,19 @@ export const SquaresGrid = ({
         </div>
         <section
           aria-label={`Squares for week ${game.week}`}
-          className="grid grid-cols-[1.25rem_repeat(10,minmax(0,1fr))] gap-1"
+          className={cn("grid gap-1", GRID_COLUMNS[side] ?? GRID_COLUMNS[10])}
         >
           <div className="contents">
             <div aria-hidden />
             {axes.columns.map((digit, column) => (
               <div
-                className="text-pool-text text-center font-mono text-sm font-semibold"
+                className={cn(
+                  "text-pool-text text-center font-mono font-semibold",
+                  isSmall ? "text-base tracking-[0.4em]" : "text-sm"
+                )}
                 key={column}
               >
-                {digitLabel(digit)}
+                {digitsLabel(digit)}
               </div>
             ))}
           </div>
@@ -85,12 +98,16 @@ export const SquaresGrid = ({
             <div className="contents" key={row}>
               <div
                 aria-hidden
-                className="text-pool-text flex items-center justify-center font-mono text-sm font-semibold"
+                className={cn(
+                  "text-pool-text flex items-center justify-center text-center font-mono font-semibold whitespace-pre-line",
+                  isSmall ? "text-base leading-snug" : "text-sm"
+                )}
               >
-                {digitLabel(awayDigit)}
+                {/* Down the side, a pair stacks like the paper sheet. */}
+                {digitsLabel(awayDigit, "\n")}
               </div>
               {axes.columns.map((homeDigit, column) => {
-                const square = byPosition.get(cellPosition(row, column));
+                const square = byPosition.get(cellPosition(row, column, side));
                 if (!square) {
                   return (
                     <div
@@ -109,17 +126,18 @@ export const SquaresGrid = ({
                 const isSelected = selectedSquareId === square.id;
                 return (
                   <button
-                    aria-label={`${name}, away ${digitLabel(awayDigit)}, home ${digitLabel(homeDigit)}${winLabel(isHalf, isFinal)}`}
+                    aria-label={`${name}, away ${digitsLabel(awayDigit, " or ")}, home ${digitsLabel(homeDigit, " or ")}${winLabel(isHalf, isFinal)}`}
                     aria-pressed={isSelected}
                     key={column}
                     className={cn(
-                      "flex h-11 min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center text-[10px] leading-tight font-medium break-words transition",
+                      "flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center leading-tight font-medium break-words transition",
+                      isSmall ? "h-20 text-sm" : "h-11 text-[10px]",
                       cellTone(isHalf, isFinal),
                       isMatch && "ring-pool-match ring-2",
                       isSelected && "ring-pool-text ring-2"
                     )}
                     onClick={() => onSelect(square)}
-                    title={`${name} · ${digitLabel(awayDigit)}–${digitLabel(homeDigit)}`}
+                    title={`${name} · ${digitsLabel(awayDigit, "/")}–${digitsLabel(homeDigit, "/")}`}
                     type="button"
                   >
                     <span className="line-clamp-2">{name}</span>

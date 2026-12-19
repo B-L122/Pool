@@ -31,6 +31,13 @@ const DIGIT_POSITIONS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 const POOL_LIMIT = 200;
 
+/** A pool with Total Squares empty is a regular 10x10 board. */
+const DEFAULT_SQUARES = 100;
+
+/** The board sizes the New Pool form offers. */
+export const SQUARE_COUNTS = [100, 25] as const;
+export type SquareCount = (typeof SQUARE_COUNTS)[number];
+
 const POOLS_KEY = ["pools"] as const;
 const poolKey = (poolId: string) => ["pool", poolId] as const;
 
@@ -41,6 +48,7 @@ const toPool = (fieldData: Record<string, unknown>): Pool => ({
   payoutFinal: toNumberOrNull(fieldData["Payout Final"]),
   payoutHalf: toNumberOrNull(fieldData["Payout Half"]),
   payoutType: String(fieldData["Pool payouts"] ?? ""),
+  totalSquares: toNumberOrNull(fieldData["Total Squares"]) ?? DEFAULT_SQUARES,
   year: String(fieldData.Year ?? ""),
 });
 
@@ -121,6 +129,7 @@ export interface PoolSettings {
   payoutHalf: number | null;
   payoutFinal: number | null;
   payoutType: PayoutType;
+  totalSquares: SquareCount;
 }
 
 export interface NewPoolInput {
@@ -159,6 +168,7 @@ const savePoolSettings = async (
       "Payout Final": settings.payoutFinal ?? "",
       "Payout Half": settings.payoutHalf ?? "",
       "Pool payouts": settings.payoutType,
+      "Total Squares": settings.totalSquares,
     },
     recordId: Number(record.data.recordId),
   });
@@ -166,10 +176,10 @@ const savePoolSettings = async (
 
 /**
  * Builds a whole pool through the New Pool script: the Pool Name record, 100
- * placeholder entrants, the copied schedule, empty week numbers and every
+ * (or 25) placeholder entrants, the copied schedule, empty week numbers and every
  * square, in one FileMaker transaction. Then saves the cost and payouts
  * entered on the form, which the script would otherwise copy from the source
- * pool. Resolves with the new pool's key.
+ * pool, and the board size. Resolves with the new pool's key.
  */
 export const useCreatePool = () => {
   const queryClient = useQueryClient();
@@ -178,7 +188,10 @@ export const useCreatePool = () => {
       settings,
       ...scriptInput
     }: NewPoolInput): Promise<string> => {
-      const raw: unknown = await fmFetch(NEW_POOL_SCRIPT, scriptInput);
+      const raw: unknown = await fmFetch(NEW_POOL_SCRIPT, {
+        ...scriptInput,
+        totalSquares: settings.totalSquares,
+      });
       const result = ZNewPoolResult.parse(
         typeof raw === "string" ? JSON.parse(raw) : raw
       );
@@ -204,6 +217,12 @@ export const useCreatePool = () => {
       await queryClient.invalidateQueries({ queryKey: POOLS_KEY });
     },
   });
+};
+
+/** A square's digit field as a list: empty until the numbers are drawn. */
+const digits = (value: unknown): number[] => {
+  const digit = toNumberOrNull(value);
+  return digit === null ? [] : [digit];
 };
 
 export interface PoolData {
@@ -260,10 +279,10 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
   }));
 
   const squares = squareRes.data.map(({ fieldData, recordId }) => ({
-    awayDigit: toNumberOrNull(fieldData.Digit_Away),
+    awayDigits: digits(fieldData.Digit_Away),
     entrantId: Number(fieldData.ID_Entrant),
     gameId: Number(fieldData.ID_Game),
-    homeDigit: toNumberOrNull(fieldData.Digit_Home),
+    homeDigits: digits(fieldData.Digit_Home),
     id: Number(fieldData.ID),
     position: positionByEntrant.get(Number(fieldData.ID_Entrant)) ?? 0,
     recordId: Number(recordId),

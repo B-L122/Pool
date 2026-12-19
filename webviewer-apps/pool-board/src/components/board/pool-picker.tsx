@@ -3,8 +3,8 @@ import { useState } from "react";
 
 import type { Pool } from "@/lib/pool";
 import { formatMoney, paysHalf } from "@/lib/pool";
-import type { PayoutType, PoolSettings } from "@/lib/pool-data";
-import { PAYOUT_TYPES, useCreatePool } from "@/lib/pool-data";
+import type { PayoutType, PoolSettings, SquareCount } from "@/lib/pool-data";
+import { PAYOUT_TYPES, SQUARE_COUNTS, useCreatePool } from "@/lib/pool-data";
 
 const inputClass =
   "bg-pool-surface border-pool-line text-pool-text placeholder:text-pool-muted focus:border-pool-match h-8 rounded-md border px-2 text-sm outline-none";
@@ -13,6 +13,11 @@ const currentYear = (): string => String(new Date().getFullYear());
 
 const poolLabel = (pool: Pool): string =>
   pool.year ? `${pool.name || "Untitled pool"} · ${pool.year}` : pool.name;
+
+const SQUARE_COUNT_LABELS: Record<SquareCount, string> = {
+  100: "100 (10×10)",
+  25: "25 (5×5, two numbers per square)",
+};
 
 const PAYOUT_TYPE_LABELS: Record<PayoutType, string> = {
   Final: "Final only",
@@ -47,15 +52,17 @@ const parseMoney = (text: string): number | null => {
   return Number.isFinite(value) && value >= 0 ? value : Number.NaN;
 };
 
-const toSettings = (money: MoneyFields): PoolSettings => ({
+const toSettings = (
+  money: MoneyFields,
+  totalSquares: SquareCount
+): PoolSettings => ({
   costPerSquare: parseMoney(money.costPerSquare),
   payoutFinal: parseMoney(money.payoutFinal),
   payoutHalf:
     money.payoutType === "Final" ? null : parseMoney(money.payoutHalf),
   payoutType: money.payoutType,
+  totalSquares,
 });
-
-const SQUARES_PER_POOL = 100;
 const DEFAULT_TOTAL_GAMES = "18";
 const WHOLE_NUMBER = /^\d+$/u;
 
@@ -114,13 +121,14 @@ const NewPoolForm = ({
   const [year, setYear] = useState(currentYear);
   const [sourceId, setSourceId] = useState(defaultSourceId ?? "");
   const [totalGamesText, setTotalGamesText] = useState(DEFAULT_TOTAL_GAMES);
+  const [totalSquares, setTotalSquares] = useState<SquareCount>(100);
   const totalGames = parseTotalGames(totalGamesText);
   const hasBadTotalGames = Number.isNaN(totalGames);
   const [money, setMoney] = useState(() =>
     moneyFrom(pools.find((pool) => pool.id === defaultSourceId))
   );
 
-  const settings = toSettings(money);
+  const settings = toSettings(money, totalSquares);
   const amounts = [
     settings.costPerSquare,
     settings.payoutHalf,
@@ -128,7 +136,7 @@ const NewPoolForm = ({
   ];
   const hasBadAmount = amounts.some((amount) => Number.isNaN(amount));
   const halfPaid = money.payoutType !== "Final";
-  const collected = (settings.costPerSquare ?? 0) * SQUARES_PER_POOL;
+  const collected = (settings.costPerSquare ?? 0) * totalSquares;
   const perWeek =
     (halfPaid ? (settings.payoutHalf ?? 0) : 0) + (settings.payoutFinal ?? 0);
   const sourcePool = pools.find((pool) => pool.id === sourceId);
@@ -233,6 +241,22 @@ const NewPoolForm = ({
             </span>
           ) : null}
         </label>
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-pool-muted">Total squares</span>
+          <select
+            className={inputClass}
+            onChange={(event) =>
+              setTotalSquares(Number(event.target.value) as SquareCount)
+            }
+            value={totalSquares}
+          >
+            {SQUARE_COUNTS.map((count) => (
+              <option key={count} value={count}>
+                {SQUARE_COUNT_LABELS[count]}
+              </option>
+            ))}
+          </select>
+        </label>
         <fieldset className="border-pool-line flex flex-col gap-3 rounded-md border p-3">
           <legend className="text-pool-muted px-1 text-xs">
             Cost and payouts
@@ -279,13 +303,13 @@ const NewPoolForm = ({
             </p>
           ) : (
             <p className="text-pool-muted text-xs tabular-nums">
-              {SQUARES_PER_POOL} squares collect {formatMoney(collected)}; each
+              {totalSquares} squares collect {formatMoney(collected)}; each
               week pays out {formatMoney(perWeek)}.
             </p>
           )}
         </fieldset>
         <p className="text-pool-muted text-xs">
-          Adds 100 entrants named Box 1-100, the games without scores, a square
+          Adds {totalSquares} entrants named Box 1-{totalSquares}, the games without scores, a square
           for every entrant each week, and empty week numbers.
         </p>
         {createPool.isError ? (

@@ -11,12 +11,14 @@ export interface Pool {
   payoutFinal: number | null;
   /** The Pool payouts field: "Haft/Final" pays both, "Final" pays only finals. */
   payoutType: string;
+  /** 100 (a 10x10 board) or 25 (5x5, two numbers per header). */
+  totalSquares: number;
 }
 
 export interface Entrant {
   id: number;
   name: string;
-  /** The entrant's box on the sheet, 1-100 (see `entrantCell`). */
+  /** The entrant's box on the sheet, 1-100 or 1-25 (see `entrantCell`). */
   position: number;
 }
 
@@ -38,11 +40,14 @@ export interface Square {
   id: number;
   gameId: number;
   entrantId: number;
-  /** The entrant's box on the sheet, 1-100, copied from the entrant. */
+  /** The entrant's box on the sheet, copied from the entrant. */
   position: number;
-  /** Empty until the week's numbers are drawn. */
-  awayDigit: number | null;
-  homeDigit: number | null;
+  /**
+   * The last digits this square holds this week: one each way on a 100-square
+   * board, two on a 25-square board. Empty until the numbers are drawn.
+   */
+  awayDigits: number[];
+  homeDigits: number[];
 }
 
 /**
@@ -98,7 +103,8 @@ export const findWinners = (game: Game, squares: Square[]): GameWinners => {
     return (
       squares.find(
         (square) =>
-          square.awayDigit === awayDigit && square.homeDigit === homeDigit
+          square.awayDigits.includes(awayDigit) &&
+          square.homeDigits.includes(homeDigit)
       ) ?? null
     );
   };
@@ -112,36 +118,51 @@ export const findWinners = (game: Game, squares: Square[]): GameWinners => {
 export const defaultGame = (games: Game[]): Game | undefined =>
   games.find((game) => gameStatus(game) !== "final") ?? games.at(-1);
 
-/**
- * The digit shown on each header of a board: `rows` down the side are the away
- * team's digits, `columns` across the top are the home team's.
- */
 /** A header digit, or undefined while the week's numbers are not drawn. */
 export type AxisDigit = number | undefined;
 
+/**
+ * The digits shown on each header of a board: `rows` down the side are the
+ * away team's, `columns` across the top the home team's. Each header holds one
+ * digit on a 10x10 board and two on a 5x5 board; empty until drawn.
+ */
 export interface BoardAxes {
-  columns: AxisDigit[];
-  rows: AxisDigit[];
+  columns: number[][];
+  rows: number[][];
 }
 
-/** Positions fill the board ten to a row: 1-10, 11-20, ... 91-100. */
+const SMALL_POOL_SQUARES = 25;
+const SMALL_BOARD_SIDE = 5;
+
+/** Cells across (and down) a pool's board: 10, or 5 for a 25-square pool. */
+export const boardSide = (pool: Pool): number =>
+  pool.totalSquares === SMALL_POOL_SQUARES ? SMALL_BOARD_SIDE : DIGIT_BASE;
+
+/** Positions fill the board a row at a time: 1-10, 11-20, ... (or 1-5, 6-10, ...). */
 export const entrantCell = (
-  position: number
+  position: number,
+  side = DIGIT_BASE
 ): { row: number; column: number } => ({
-  column: (position - 1) % DIGIT_BASE,
-  row: Math.floor((position - 1) / DIGIT_BASE),
+  column: (position - 1) % side,
+  row: Math.floor((position - 1) / side),
 });
 
-/** The 1-100 position of a board cell; the inverse of `entrantCell`. */
-export const cellPosition = (row: number, column: number): number =>
-  row * DIGIT_BASE + column + 1;
+/** The position of a board cell; the inverse of `entrantCell`. */
+export const cellPosition = (
+  row: number,
+  column: number,
+  side = DIGIT_BASE
+): number => row * side + column + 1;
 
-/** How a header digit reads on screen: a dash until numbers are drawn. */
-export const digitLabel = (digit: number | null | undefined): string =>
-  digit === null || digit === undefined ? "–" : String(digit);
+/** How a header or square's digits read on screen: a dash until drawn. */
+export const digitsLabel = (digits: number[], separator = " "): string =>
+  digits.length === 0 ? "–" : digits.join(separator);
 
 const IN_ORDER: number[] = Array.from({ length: DIGIT_BASE }, (_, i) => i);
-const UNDRAWN: AxisDigit[] = IN_ORDER.map((): AxisDigit => undefined);
+const undrawn = (side: number): number[][] =>
+  Array.from({ length: side }, (): number[] => []);
+const eachAlone = (digits: number[]): number[][] =>
+  digits.map((digit) => [digit]);
 
 const mostCommon = (values: number[]): number | undefined => {
   const counts = new Map<number, number>();
@@ -176,22 +197,34 @@ export const boardAxes = (squares: Square[]): BoardAxes => {
   const columnDigits: number[][] = IN_ORDER.map(() => []);
   const rowDigits: number[][] = IN_ORDER.map(() => []);
   for (const square of squares) {
-    if (square.awayDigit === null || square.homeDigit === null) {
+    const [awayDigit] = square.awayDigits;
+    const [homeDigit] = square.homeDigits;
+    if (awayDigit === undefined || homeDigit === undefined) {
       continue;
     }
     const { row, column } = entrantCell(square.position);
-    rowDigits[row]?.push(square.awayDigit);
-    columnDigits[column]?.push(square.homeDigit);
+    rowDigits[row]?.push(awayDigit);
+    columnDigits[column]?.push(homeDigit);
   }
   if (rowDigits.every((digits) => digits.length === 0)) {
-    return { columns: UNDRAWN, rows: UNDRAWN };
+    return { columns: undrawn(DIGIT_BASE), rows: undrawn(DIGIT_BASE) };
   }
   const columns = columnDigits.map(mostCommon);
   const rows = rowDigits.map(mostCommon);
   return {
-    columns: isEveryDigitOnce(columns) ? (columns as number[]) : IN_ORDER,
-    rows: isEveryDigitOnce(rows) ? (rows as number[]) : IN_ORDER,
+    columns: eachAlone(
+      isEveryDigitOnce(columns) ? (columns as number[]) : IN_ORDER
+    ),
+    rows: eachAlone(isEveryDigitOnce(rows) ? (rows as number[]) : IN_ORDER),
   };
+};
+
+/** Splits ten drawn digits into `side` headers of equal size. */
+const groupDigits = (digits: number[], side: number): number[][] => {
+  const size = DIGIT_BASE / side;
+  return Array.from({ length: side }, (_, i) =>
+    digits.slice(i * size, (i + 1) * size)
+  );
 };
 
 /**
@@ -202,11 +235,67 @@ export const boardAxes = (squares: Square[]): BoardAxes => {
  */
 export const weekAxes = (
   numbers: WeekNumbers | undefined,
-  squares: Square[]
-): BoardAxes =>
-  numbers && isEveryDigitOnce(numbers.home) && isEveryDigitOnce(numbers.away)
-    ? { columns: numbers.home, rows: numbers.away }
-    : boardAxes(squares);
+  squares: Square[],
+  side = DIGIT_BASE
+): BoardAxes => {
+  if (
+    numbers &&
+    isEveryDigitOnce(numbers.home) &&
+    isEveryDigitOnce(numbers.away)
+  ) {
+    return {
+      columns: groupDigits(numbers.home, side),
+      rows: groupDigits(numbers.away, side),
+    };
+  }
+  // A 5x5 board's squares carry no pairs of their own to read headers from.
+  return side === DIGIT_BASE
+    ? boardAxes(squares)
+    : { columns: undrawn(side), rows: undrawn(side) };
+};
+
+/**
+ * Each game's squares as the pool plays them. On a 10x10 board a square keeps
+ * the digits FileMaker gave it. On a 5x5 board each square takes the two
+ * digits of its row's header and the two of its column's, from that week's
+ * numbers, so it wins on any of its four combinations.
+ */
+export const groupSquares = (
+  games: Game[],
+  squares: Square[],
+  weekNumbers: WeekNumbers[],
+  side: number
+): Map<number, Square[]> => {
+  const grouped = new Map<number, Square[]>();
+  for (const square of squares) {
+    const list = grouped.get(square.gameId) ?? [];
+    list.push(square);
+    grouped.set(square.gameId, list);
+  }
+  if (side === DIGIT_BASE) {
+    return grouped;
+  }
+  for (const game of games) {
+    const list = grouped.get(game.id) ?? [];
+    const axes = weekAxes(
+      weekNumbers.find((item) => item.week === game.week),
+      list,
+      side
+    );
+    grouped.set(
+      game.id,
+      list.map((square) => {
+        const { row, column } = entrantCell(square.position, side);
+        return {
+          ...square,
+          awayDigits: axes.rows[row] ?? [],
+          homeDigits: axes.columns[column] ?? [],
+        };
+      })
+    );
+  }
+  return grouped;
+};
 
 export interface LeaderRow {
   entrantId: number;

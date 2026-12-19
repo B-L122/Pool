@@ -11,7 +11,7 @@ import type {
 } from "@/lib/pool";
 import {
   DEFAULT_LEADER_SORT,
-  digitLabel,
+  digitsLabel,
   findWinners,
   firstSortDirection,
   formatMoney,
@@ -310,8 +310,8 @@ export const EntrantPanel = ({
           {thisWeek ? (
             <div className="text-pool-muted text-xs">
               Week {selectedGame.week} square: away{" "}
-              {digitLabel(thisWeek.awayDigit)}, home{" "}
-              {digitLabel(thisWeek.homeDigit)}
+              {digitsLabel(thisWeek.awayDigits, "/")}, home{" "}
+              {digitsLabel(thisWeek.homeDigits, "/")}
             </div>
           ) : null}
         </div>
@@ -355,7 +355,7 @@ export const EntrantPanel = ({
                   ) : null}
                   <span className="text-pool-text font-mono tabular-nums">
                     {square
-                      ? `${digitLabel(square.awayDigit)}–${digitLabel(square.homeDigit)}`
+                      ? `${digitsLabel(square.awayDigits, "/")}–${digitsLabel(square.homeDigits, "/")}`
                       : "—"}
                   </span>
                 </span>
