@@ -147,6 +147,33 @@ export const entrantCell = (
   row: Math.floor((position - 1) / side),
 });
 
+/** A week's drawn numbers as stored, each null until drawn. */
+export interface DrawnNumbers {
+  away: (number | null)[];
+  home: (number | null)[];
+}
+
+const drawn = (digit: number | null | undefined): number[] =>
+  digit === null || digit === undefined ? [] : [digit];
+
+/**
+ * A 10x10 square's digits, worked out the way FileMaker's Square::Digit_Away
+ * and Digit_Home calculations do: the square's row picks the week's Away
+ * number, its column the Home number. Empty until that number is drawn.
+ * Done here because those calculations are unstored, and reading them for a
+ * season's squares made the board slow to open on FileMaker Go.
+ */
+export const squareDigits = (
+  numbers: DrawnNumbers | undefined,
+  position: number
+): { awayDigits: number[]; homeDigits: number[] } => {
+  const { row, column } = entrantCell(position);
+  return {
+    awayDigits: drawn(numbers?.away[row]),
+    homeDigits: drawn(numbers?.home[column]),
+  };
+};
+
 /** The position of a board cell; the inverse of `entrantCell`. */
 export const cellPosition = (
   row: number,
@@ -256,7 +283,7 @@ export const weekAxes = (
 
 /**
  * Each game's squares as the pool plays them. On a 10x10 board a square keeps
- * the digits FileMaker gave it. On a 5x5 board each square takes the two
+ * the digits `squareDigits` read from its week. On a 5x5 board each square takes the two
  * digits of its row's header and the two of its column's, from that week's
  * numbers, so it wins on any of its four combinations.
  */

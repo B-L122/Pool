@@ -13,6 +13,7 @@ import {
 } from "@/config/schemas/filemaker/client";
 
 import type {
+  DrawnNumbers,
   Entrant,
   Game,
   Pool,
@@ -20,7 +21,7 @@ import type {
   Square,
   WeekNumbers,
 } from "./pool";
-import { toNumberOrNull } from "./pool";
+import { squareDigits, toNumberOrNull } from "./pool";
 
 // A season is 100 entrants x 18 games; these caps leave plenty of headroom.
 const ENTRANT_LIMIT = 500;
@@ -219,12 +220,6 @@ export const useCreatePool = () => {
   });
 };
 
-/** A square's digit field as a list: empty until the numbers are drawn. */
-const digits = (value: unknown): number[] => {
-  const digit = toNumberOrNull(value);
-  return digit === null ? [] : [digit];
-};
-
 export interface PoolData {
   entrants: Entrant[];
   games: Game[];
@@ -278,24 +273,46 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
     week: Number(fieldData.Week),
   }));
 
-  const squares = squareRes.data.map(({ fieldData, recordId }) => ({
-    awayDigits: digits(fieldData.Digit_Away),
-    entrantId: Number(fieldData.ID_Entrant),
-    gameId: Number(fieldData.ID_Game),
-    homeDigits: digits(fieldData.Digit_Home),
-    id: Number(fieldData.ID),
-    position: positionByEntrant.get(Number(fieldData.ID_Entrant)) ?? 0,
-    recordId: Number(recordId),
-  }));
-
-  const weekNumbers = weekRes.data.map(({ fieldData }) => {
+  const drawnByWeek = weekRes.data.map(({ fieldData }) => {
     const fields = fieldData as Record<string, unknown>;
     return {
-      away: DIGIT_POSITIONS.map((i) => Number(fields[`Away_${i}`])),
-      home: DIGIT_POSITIONS.map((i) => Number(fields[`Home_${i}`])),
+      away: DIGIT_POSITIONS.map((i) => toNumberOrNull(fields[`Away_${i}`])),
+      home: DIGIT_POSITIONS.map((i) => toNumberOrNull(fields[`Home_${i}`])),
       week: Number(fieldData.Week),
     };
   });
+  // A square reads its game's week's numbers; like FileMaker's relationship,
+  // the first WeekNumbers record for a week wins.
+  const drawnForWeek = new Map<number, DrawnNumbers>();
+  for (const numbers of drawnByWeek) {
+    if (!drawnForWeek.has(numbers.week)) {
+      drawnForWeek.set(numbers.week, numbers);
+    }
+  }
+  const weekByGame = new Map(games.map((game) => [game.id, game.week]));
+
+  const squares = squareRes.data.map(({ fieldData, recordId }) => {
+    const gameId = Number(fieldData.ID_Game);
+    const position = positionByEntrant.get(Number(fieldData.ID_Entrant)) ?? 0;
+    const week = weekByGame.get(gameId);
+    return {
+      ...squareDigits(
+        week === undefined ? undefined : drawnForWeek.get(week),
+        position
+      ),
+      entrantId: Number(fieldData.ID_Entrant),
+      gameId,
+      id: Number(fieldData.ID),
+      position,
+      recordId: Number(recordId),
+    };
+  });
+
+  const weekNumbers = drawnByWeek.map(({ away, home, week }) => ({
+    away: away.map(Number),
+    home: home.map(Number),
+    week,
+  }));
 
   return { entrants, games, squares, weekNumbers };
 };

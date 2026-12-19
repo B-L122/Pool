@@ -10,8 +10,6 @@ export const ZSquare = z.object({
     "ID": z.union([z.string(), z.number()]),
     "ID_Game": z.union([z.string(), z.number()]),
     "ID_Entrant": z.union([z.string(), z.number()]),
-    "Digit_Away": z.union([z.string(), z.number()]),
-    "Digit_Home": z.union([z.string(), z.number()]),
     "ID_Pool": z.string(),
   });
 

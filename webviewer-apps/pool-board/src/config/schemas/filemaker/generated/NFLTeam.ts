@@ -8,11 +8,12 @@ import { z } from "zod/v4";
 // prettier-ignore
 export const ZNFLTeam = z.object({
     "TEAM": z.string(),
-    "Team Logo": z.string(),
+    "Current Team Logo": z.string(),
     "Record No": z.union([z.string(), z.number()]),
     "Division": z.string(),
     "Conference": z.string(),
     "TeamID": z.string(),
+    "Old Team Logo": z.string(),
   });
 
 export type TNFLTeam = z.infer<typeof ZNFLTeam>;
