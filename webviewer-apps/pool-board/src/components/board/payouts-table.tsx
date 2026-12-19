@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { Game, PayoutLine, PayoutSummary, Pool } from "@/lib/pool";
 import { formatGameDate, formatMoney, teamNickname } from "@/lib/pool";
 import { cn } from "@/lib/utils";
@@ -7,9 +9,16 @@ interface PayoutCellsProps {
   tone: "half" | "final";
   /** Dollars each entrant has won so far this season. */
   seasonWon: Map<number, number>;
+  /** What one final pays before any carryover. */
+  finalAmount: number;
 }
 
-const PayoutCells = ({ line, tone, seasonWon }: PayoutCellsProps) => {
+const PayoutCells = ({
+  line,
+  tone,
+  seasonWon,
+  finalAmount,
+}: PayoutCellsProps) => {
   let winner = <span className="text-pool-muted">–</span>;
   if (line.status === "paid") {
     const season =
@@ -34,8 +43,34 @@ const PayoutCells = ({ line, tone, seasonWon }: PayoutCellsProps) => {
         )}
       </span>
     );
+  } else if (line.status === "carried") {
+    winner = (
+      <span className="flex flex-col leading-tight">
+        <span className="text-pool-muted">{line.name}</span>
+        <span className="text-pool-muted text-[11px]">
+          Carries over {formatMoney(line.carryIn + finalAmount)}
+        </span>
+      </span>
+    );
+  } else if (line.status === "open") {
+    winner = (
+      <span className="flex flex-col leading-tight">
+        <span className="text-pool-muted">{line.name}</span>
+        <span className="text-pool-muted text-[11px]">Not paid</span>
+      </span>
+    );
   } else if (line.status === "unclaimed") {
     winner = <span className="text-pool-muted">No square</span>;
+  }
+  let amount: ReactNode = null;
+  if (line.status === "paid") {
+    amount = formatMoney(line.amount);
+  } else if (line.status === "pending" && line.carryIn > 0) {
+    amount = (
+      <span className="text-pool-muted">
+        {formatMoney(line.carryIn + finalAmount)}
+      </span>
+    );
   }
   return (
     <>
@@ -44,7 +79,14 @@ const PayoutCells = ({ line, tone, seasonWon }: PayoutCellsProps) => {
       </td>
       <td className="px-2 py-1.5">{winner}</td>
       <td className="px-2 py-1.5 text-right font-mono tabular-nums">
-        {line.status === "paid" ? formatMoney(line.amount) : ""}
+        <span className="flex flex-col leading-tight">
+          <span>{amount}</span>
+          {line.carryIn > 0 && line.status !== "carried" ? (
+            <span className="text-pool-muted text-[11px]">
+              incl. {formatMoney(line.carryIn)} carryover
+            </span>
+          ) : null}
+        </span>
       </td>
     </>
   );
@@ -67,7 +109,15 @@ export const PayoutsTable = ({
   selectedGameId,
   onSelectWeek,
 }: PayoutsTableProps) => {
-  const { weeks, paysHalf, halfAmount, finalAmount, paid, remaining } = summary;
+  const {
+    weeks,
+    paysHalf,
+    halfAmount,
+    finalAmount,
+    paid,
+    remaining,
+    carryover,
+  } = summary;
   const rule = paysHalf
     ? `Half/Final · ${formatMoney(halfAmount)} half, ${formatMoney(finalAmount)} final`
     : `Final only · ${formatMoney(finalAmount)} final`;
@@ -139,9 +189,19 @@ export const PayoutsTable = ({
                   {teamNickname(game.away)} @ {teamNickname(game.home)}
                 </td>
                 {half ? (
-                  <PayoutCells line={half} seasonWon={seasonWon} tone="half" />
+                  <PayoutCells
+                    finalAmount={finalAmount}
+                    line={half}
+                    seasonWon={seasonWon}
+                    tone="half"
+                  />
                 ) : null}
-                <PayoutCells line={final} seasonWon={seasonWon} tone="final" />
+                <PayoutCells
+                  finalAmount={finalAmount}
+                  line={final}
+                  seasonWon={seasonWon}
+                  tone="final"
+                />
                 <td className="px-2 py-1.5 text-right font-mono font-semibold tabular-nums">
                   {total > 0 ? formatMoney(total) : ""}
                 </td>
@@ -155,6 +215,9 @@ export const PayoutsTable = ({
                 colSpan={paysHalf ? 8 : 5}
               >
                 Still to pay {formatMoney(remaining)}
+                {carryover > 0
+                  ? ` · ${formatMoney(carryover)} carryover riding`
+                  : null}
                 <span className="text-pool-text float-right font-semibold">
                   Paid to date
                 </span>

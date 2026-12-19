@@ -225,40 +225,38 @@ export interface Prizes {
   final: number;
 }
 
-export const buildLeaderboard = (
-  games: Game[],
-  squaresByGame: Map<number, Square[]>,
-  entrantsById: Map<number, Entrant>,
-  prizes: Prizes
-): LeaderRow[] => {
+/**
+ * Who has won what, read off the weekly payouts so carryovers count. Open
+ * "Box" squares are not people, so their wins are left out.
+ */
+export const buildLeaderboard = (summary: PayoutSummary): LeaderRow[] => {
   const rows = new Map<number, LeaderRow>();
   const credit = (
-    square: Square | null,
+    line: PayoutLine | undefined,
     kind: "half" | "final",
     week: number
   ) => {
-    if (!square) {
+    if (line?.status !== "paid" || line.entrantId === undefined) {
       return;
     }
-    const existing = rows.get(square.entrantId) ?? {
-      entrantId: square.entrantId,
+    const existing = rows.get(line.entrantId) ?? {
+      entrantId: line.entrantId,
       final: 0,
       half: 0,
-      name: entrantsById.get(square.entrantId)?.name ?? "Unknown",
+      name: line.name ?? "Unknown",
       total: 0,
       weeks: [],
       won: 0,
     };
     existing[kind] += 1;
     existing.total += 1;
-    existing.won += prizes[kind];
+    existing.won += line.amount;
     existing.weeks.push(week);
-    rows.set(square.entrantId, existing);
+    rows.set(line.entrantId, existing);
   };
-  for (const game of games) {
-    const winners = findWinners(game, squaresByGame.get(game.id) ?? []);
-    credit(winners.half, "half", game.week);
-    credit(winners.final, "final", game.week);
+  for (const { game, half, final } of summary.weeks) {
+    credit(half, "half", game.week);
+    credit(final, "final", game.week);
   }
   // Most wins first; ties go to more final wins, then name.
   return [...rows.values()].toSorted(
@@ -349,7 +347,18 @@ export const poolPrizes = (pool: Pool): Prizes => ({
   half: paysHalf(pool) ? (pool.payoutHalf ?? 0) : 0,
 });
 
-export type PayoutStatus = "paid" | "unclaimed" | "pending";
+/**
+ * paid: a person won it. carried: an open "Box" square won the final, so the
+ * pot rolls to the next final. open: an open "Box" square won the halftime,
+ * which pays nobody and does not carry. unclaimed: no square holds the score.
+ * pending: no score yet.
+ */
+export type PayoutStatus =
+  | "paid"
+  | "carried"
+  | "open"
+  | "unclaimed"
+  | "pending";
 
 /** One half or final result for a week: who won it and what they get. */
 export interface PayoutLine {
@@ -357,11 +366,19 @@ export interface PayoutLine {
   /** The winning entrant; undefined when nobody holds the square. */
   entrantId: number | undefined;
   name: string | undefined;
-  /** What the pool pays the winner; 0 until there is one. */
+  /** What the pool pays the winner, carryover included; 0 unless paid. */
   amount: number;
+  /** The part of the pot that rolled in from earlier Box finals. */
+  carryIn: number;
   /** Last digits of the score, away then home, once the score is in. */
   digits: [number, number] | undefined;
 }
+
+const OPEN_BOX = /^box\s*\d+$/iu;
+
+/** An unsold square: its placeholder entrant is still named "Box 74". */
+export const isOpenBox = (name: string | undefined): boolean =>
+  OPEN_BOX.test(name?.trim() ?? "");
 
 export interface WeekPayout {
   game: Game;
@@ -378,8 +395,10 @@ export interface PayoutSummary {
   finalAmount: number;
   /** Paid to winners in weeks with a score. */
   paid: number;
-  /** Still to pay for halves and finals not yet scored. */
+  /** Still to pay: halves and finals not yet scored, plus the carryover. */
   remaining: number;
+  /** Box-final pots riding on the next final that gets a score. */
+  carryover: number;
 }
 
 const payoutLine = (
@@ -389,38 +408,41 @@ const payoutLine = (
   amount: number,
   entrantsById: Map<number, Entrant>
 ): PayoutLine => {
+  const empty = {
+    amount: 0,
+    carryIn: 0,
+    digits: undefined,
+    entrantId: undefined,
+    name: undefined,
+  };
   if (away === null || home === null) {
-    return {
-      amount: 0,
-      digits: undefined,
-      entrantId: undefined,
-      name: undefined,
-      status: "pending",
-    };
+    return { ...empty, status: "pending" };
   }
   const digits: [number, number] = [lastDigit(away), lastDigit(home)];
   if (!winner) {
-    return {
-      amount: 0,
-      digits,
-      entrantId: undefined,
-      name: undefined,
-      status: "unclaimed",
-    };
+    return { ...empty, digits, status: "unclaimed" };
   }
+  const name = entrantsById.get(winner.entrantId)?.name ?? "Unknown";
   return {
     amount,
+    carryIn: 0,
     digits,
     entrantId: winner.entrantId,
-    name: entrantsById.get(winner.entrantId)?.name ?? "Unknown",
+    name,
     status: "paid",
   };
 };
 
+/** A week on the schedule with no game, such as a bye, has no teams. */
+const hasTeams = (game: Game): boolean =>
+  game.away.trim() !== "" || game.home.trim() !== "";
+
 /**
  * What each week pays and to whom. A Half/Final pool pays Payout Half to the
  * halftime winner and Payout Final to the final winner; a Final pool pays
- * Payout Final only.
+ * Payout Final only. When an open "Box" square wins a final, nobody is paid
+ * and the pot rolls onto the next final that gets a score, growing until a
+ * person wins it. A Box halftime win pays nobody and does not carry.
  */
 export const buildPayouts = (
   pool: Pool,
@@ -432,9 +454,11 @@ export const buildPayouts = (
   const { half: halfAmount, final: finalAmount } = poolPrizes(pool);
   let paid = 0;
   let remaining = 0;
+  let carryover = 0;
+  let carryShown = false;
   const weeks = games.map((game): WeekPayout => {
     const winners = findWinners(game, squaresByGame.get(game.id) ?? []);
-    const half = halfPaid
+    let half = halfPaid
       ? payoutLine(
           game.halfAway,
           game.halfHome,
@@ -443,31 +467,48 @@ export const buildPayouts = (
           entrantsById
         )
       : undefined;
-    const final = payoutLine(
+    if (half?.status === "paid" && isOpenBox(half.name)) {
+      half = { ...half, amount: 0, status: "open" };
+    }
+    // A bye never gets a score, so it owes nothing.
+    const owed = hasTeams(game);
+    if (half?.status === "pending" && owed) {
+      remaining += halfAmount;
+    }
+
+    let final = payoutLine(
       game.finalAway,
       game.finalHome,
       winners.final,
-      finalAmount,
+      finalAmount + carryover,
       entrantsById
     );
-    for (const [line, amount] of [
-      [half, halfAmount],
-      [final, finalAmount],
-    ] as const) {
-      if (line?.status === "pending") {
-        remaining += amount;
+    if (final.status === "paid" && isOpenBox(final.name)) {
+      final = { ...final, amount: 0, carryIn: carryover, status: "carried" };
+      carryover += finalAmount;
+    } else if (final.status === "paid") {
+      final = { ...final, carryIn: carryover };
+      carryover = 0;
+    } else if (final.status === "pending" && owed) {
+      remaining += finalAmount;
+      // The next game to play shows what it is riding on.
+      if (!carryShown) {
+        final = { ...final, carryIn: carryover };
+        carryShown = true;
       }
     }
+
     const total = (half?.amount ?? 0) + final.amount;
     paid += total;
     return { final, game, half, total };
   });
   return {
+    carryover,
     finalAmount,
     halfAmount,
     paid,
     paysHalf: halfPaid,
-    remaining,
+    remaining: remaining + carryover,
     weeks,
   };
 };

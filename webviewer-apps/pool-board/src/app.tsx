@@ -17,7 +17,6 @@ import type { Entrant, Game, Pool, ScoreField, Square } from "@/lib/pool";
 import {
   buildLeaderboard,
   buildPayouts,
-  poolPrizes,
   defaultGame,
   finalOnly,
   findWinners,
@@ -177,18 +176,14 @@ const Board = ({ data, pool, picker }: BoardProps) => {
     }
     return grouped;
   }, [squares]);
-  const leaderboard = useMemo(
-    () =>
-      buildLeaderboard(games, squaresByGame, entrantsById, poolPrizes(pool)),
-    [games, squaresByGame, entrantsById, pool]
-  );
-  const seasonWon = useMemo(
-    () => new Map(leaderboard.map((row) => [row.entrantId, row.won])),
-    [leaderboard]
-  );
   const payouts = useMemo(
     () => buildPayouts(pool, games, squaresByGame, entrantsById),
     [pool, games, squaresByGame, entrantsById]
+  );
+  const leaderboard = useMemo(() => buildLeaderboard(payouts), [payouts]);
+  const seasonWon = useMemo(
+    () => new Map(leaderboard.map((row) => [row.entrantId, row.won])),
+    [leaderboard]
   );
 
   const game =
