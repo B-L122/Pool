@@ -220,6 +220,43 @@ export const useCreatePool = () => {
   });
 };
 
+const DELETE_POOL_SCRIPT = "Delete Pool";
+
+// What the Delete Pool script exits with.
+const ZDeletePoolResult = z.object({
+  errorCode: z.coerce.number(),
+  message: z.string().optional(),
+});
+
+/**
+ * Deletes a whole pool through the Delete Pool script: its squares, entrants,
+ * games, week numbers and Pool Name record, in one FileMaker transaction (all
+ * or nothing). Called with a poolId the script asks nothing, so the board
+ * confirms first. If it was the selected pool, the script clears the
+ * selection, and the board falls back to the newest pool.
+ */
+export const useDeletePool = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (poolId: string): Promise<void> => {
+      const raw: unknown = await fmFetch(DELETE_POOL_SCRIPT, { poolId });
+      const result = ZDeletePoolResult.parse(
+        typeof raw === "string" ? JSON.parse(raw) : raw
+      );
+      if (result.errorCode !== 0) {
+        throw new Error(result.message ?? "The Delete Pool script failed.");
+      }
+    },
+    onSuccess: async (_data, poolId) => {
+      queryClient.removeQueries({ queryKey: poolKey(poolId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: POOLS_KEY }),
+        queryClient.invalidateQueries({ queryKey: SELECTED_POOL_KEY }),
+      ]);
+    },
+  });
+};
+
 export interface PoolData {
   entrants: Entrant[];
   games: Game[];

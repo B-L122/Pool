@@ -1,10 +1,15 @@
-import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { Pool } from "@/lib/pool";
 import { formatMoney, paysHalf } from "@/lib/pool";
 import type { PayoutType, PoolSettings, SquareCount } from "@/lib/pool-data";
-import { PAYOUT_TYPES, SQUARE_COUNTS, useCreatePool } from "@/lib/pool-data";
+import {
+  PAYOUT_TYPES,
+  SQUARE_COUNTS,
+  useCreatePool,
+  useDeletePool,
+} from "@/lib/pool-data";
 
 const inputClass =
   "bg-pool-surface border-pool-line text-pool-text placeholder:text-pool-muted focus:border-pool-match h-8 rounded-md border px-2 text-sm outline-none";
@@ -303,14 +308,15 @@ const NewPoolForm = ({
             </p>
           ) : (
             <p className="text-pool-muted text-xs tabular-nums">
-              {totalSquares} squares collect {formatMoney(collected)}; each
-              week pays out {formatMoney(perWeek)}.
+              {totalSquares} squares collect {formatMoney(collected)}; each week
+              pays out {formatMoney(perWeek)}.
             </p>
           )}
         </fieldset>
         <p className="text-pool-muted text-xs">
-          Adds {totalSquares} entrants named Box 1-{totalSquares}, the games without scores, a square
-          for every entrant each week, and empty week numbers.
+          Adds {totalSquares} entrants named Box 1-{totalSquares}, the games
+          without scores, a square for every entrant each week, and empty week
+          numbers.
         </p>
         {createPool.isError ? (
           <p className="text-destructive text-sm" role="alert">
@@ -346,19 +352,133 @@ const NewPoolForm = ({
   );
 };
 
+/** How many records of each kind a pool holds, from its loaded board data. */
+export interface PoolCounts {
+  entrants: number;
+  games: number;
+  squares: number;
+  weeks: number;
+}
+
+const plural = (count: number, one: string, many: string): string =>
+  `${count.toLocaleString()} ${count === 1 ? one : many}`;
+
+const countsText = (counts: PoolCounts | undefined): string =>
+  counts
+    ? `${plural(counts.entrants, "entrant", "entrants")}, ${plural(counts.games, "game", "games")}, ${plural(counts.squares, "square", "squares")} and ${plural(counts.weeks, "week-number row", "week-number rows")}`
+    : "all of its entrants, games, squares and week numbers";
+
+interface DeletePoolDialogProps {
+  pool: Pool;
+  counts: PoolCounts | undefined;
+  onClose: () => void;
+}
+
+/** Confirms, then deletes the pool and everything in it. Keep is the safe way out. */
+const DeletePoolDialog = ({ pool, counts, onClose }: DeletePoolDialogProps) => {
+  const deletePool = useDeletePool();
+  const busy = deletePool.isPending;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, onClose]);
+
+  const onDelete = () => {
+    deletePool.mutate(pool.id, { onSuccess: onClose });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !busy) {
+          onClose();
+        }
+      }}
+      role="presentation"
+    >
+      <div
+        aria-labelledby="delete-pool-title"
+        aria-modal="true"
+        className="bg-pool-surface border-pool-line flex w-full max-w-sm flex-col gap-3 rounded-lg border p-4"
+        role="alertdialog"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold" id="delete-pool-title">
+            Delete pool
+          </h2>
+          <button
+            aria-label="Close"
+            className="text-pool-muted hover:text-pool-text"
+            disabled={busy}
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
+        <p className="text-sm">
+          Permanently delete <strong>{poolLabel(pool)}</strong>?
+        </p>
+        <p className="text-pool-muted text-sm">
+          This removes {countsText(counts)}, and the pool itself. It cannot be
+          undone.
+        </p>
+        {deletePool.isError ? (
+          <p className="text-destructive text-sm" role="alert">
+            Nothing was deleted:{" "}
+            {deletePool.error instanceof Error
+              ? deletePool.error.message
+              : "Something went wrong."}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <button
+            autoFocus
+            className="border-pool-line rounded-md border px-3 py-1.5 text-sm"
+            disabled={busy}
+            onClick={onClose}
+            type="button"
+          >
+            Keep
+          </button>
+          <button
+            className="bg-destructive text-destructive-foreground rounded-md px-3 py-1.5 text-sm font-semibold disabled:opacity-60"
+            disabled={busy}
+            onClick={onDelete}
+            type="button"
+          >
+            {busy ? "Deleting…" : "Delete permanently"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface PoolPickerProps {
   pools: Pool[];
   selectedId: string | undefined;
+  selectedCounts?: PoolCounts;
   onSelect: (poolId: string) => void;
 }
 
-/** Chooses which pool the board shows, and starts a new one. */
+/** Chooses which pool the board shows, starts a new one, and deletes one. */
 export const PoolPicker = ({
   pools,
   selectedId,
+  selectedCounts,
   onSelect,
 }: PoolPickerProps) => {
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const selectedPool = pools.find((pool) => pool.id === selectedId);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -384,6 +504,23 @@ export const PoolPicker = ({
         <Plus aria-hidden className="size-3.5" />
         New Pool
       </button>
+      {selectedPool ? (
+        <button
+          className="border-pool-line hover:border-destructive hover:text-destructive flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
+          onClick={() => setDeleting(true)}
+          type="button"
+        >
+          <Trash2 aria-hidden className="size-3.5" />
+          Delete Pool
+        </button>
+      ) : null}
+      {deleting && selectedPool ? (
+        <DeletePoolDialog
+          counts={selectedCounts}
+          onClose={() => setDeleting(false)}
+          pool={selectedPool}
+        />
+      ) : null}
       {creating ? (
         <NewPoolForm
           defaultSourceId={selectedId}

@@ -396,6 +396,16 @@ const App = () => {
     <PoolPicker
       onSelect={(poolId) => selectPool.mutate(poolId)}
       pools={poolList}
+      selectedCounts={
+        pool.data
+          ? {
+              entrants: pool.data.entrants.length,
+              games: pool.data.games.length,
+              squares: pool.data.squares.length,
+              weeks: pool.data.weekNumbers.length,
+            }
+          : undefined
+      }
       selectedId={selectedPool?.id}
     />
   );
