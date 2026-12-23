@@ -345,13 +345,7 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
     };
   });
 
-  const weekNumbers = drawnByWeek.map(({ away, home, week }) => ({
-    away: away.map(Number),
-    home: home.map(Number),
-    week,
-  }));
-
-  return { entrants, games, squares, weekNumbers };
+  return { entrants, games, squares, weekNumbers: drawnByWeek };
 };
 
 export const usePoolData = (poolId: string | undefined) =>
@@ -394,7 +388,13 @@ export const useUpdateScores = () => {
         ok: result.errorCode === 0,
       };
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["pool"] }),
+    // The script also rewrites NFL Schedule, which records and results read.
+    onSettled: () =>
+      Promise.all(
+        ["pool", "nfl-schedule", "nfl-standings"].map((key) =>
+          queryClient.invalidateQueries({ queryKey: [key] })
+        )
+      ),
   });
 };
 

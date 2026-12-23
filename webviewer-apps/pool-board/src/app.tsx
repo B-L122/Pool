@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ListOrdered, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+import { DigitWarning } from "@/components/board/digit-warning";
 import { PayoutsTable } from "@/components/board/payouts-table";
 import { PoolPicker } from "@/components/board/pool-picker";
 import { Scoreboard } from "@/components/board/scoreboard";
@@ -12,6 +13,7 @@ import {
   WinnersPanel,
 } from "@/components/board/side-panel";
 import { SquaresGrid } from "@/components/board/squares-grid";
+import { TeamNewsPicker, TeamPanel } from "@/components/board/team-panel";
 import { WeekStrip } from "@/components/board/week-strip";
 import type { Entrant, Game, Pool, ScoreField } from "@/lib/pool";
 import {
@@ -19,6 +21,7 @@ import {
   buildLeaderboard,
   buildPayouts,
   defaultGame,
+  digitProblems,
   finalOnly,
   findWinners,
   groupSquares,
@@ -161,6 +164,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   const [selectedEntrantId, setSelectedEntrantId] = useState<
     number | undefined
   >();
+  const [selectedTeam, setSelectedTeam] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const saveScore = useSaveScore(pool.id);
   const updateScores = useUpdateScores();
@@ -226,11 +230,8 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   const winners = findWinners(game, gameSquares);
   // Names stay where their Entrant ID puts them; the header digits move, and
   // come from the WeekNumbers table when the week has a row there.
-  const axes = weekAxes(
-    weekNumbers.find((item) => item.week === game.week),
-    gameSquares,
-    side
-  );
+  const drawnNumbers = weekNumbers.find((item) => item.week === game.week);
+  const axes = weekAxes(drawnNumbers, gameSquares, side);
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
       ? undefined
@@ -270,6 +271,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
             value={searchTerm}
           />
         </label>
+        <TeamNewsPicker onSelect={setSelectedTeam} team={selectedTeam} />
         <UpdateScoresButton
           onClick={() => updateScores.mutate()}
           pending={updateScores.isPending}
@@ -303,7 +305,14 @@ const Board = ({ data, pool, picker }: BoardProps) => {
         </p>
       ) : null}
 
-      <Scoreboard game={game} onSave={onSaveScore} showHalf={showHalf} />
+      <Scoreboard
+        game={game}
+        onSave={onSaveScore}
+        onSelectTeam={setSelectedTeam}
+        showHalf={showHalf}
+      />
+
+      <DigitWarning game={game} problems={digitProblems(drawnNumbers)} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <SquaresGrid
@@ -318,6 +327,13 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           winners={winners}
         />
         <aside className="flex flex-col gap-3">
+          {selectedTeam === "" ? null : (
+            <TeamPanel
+              key={selectedTeam}
+              onClose={() => setSelectedTeam("")}
+              team={selectedTeam}
+            />
+          )}
           <WinnersPanel
             entrantsById={entrantsById}
             game={game}

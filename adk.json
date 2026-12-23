@@ -2,7 +2,8 @@
 	"version": 1,
 	"files": {
 		"Pool": {
-			"target": "fmnet://localhost/Pool"
+			"target": "fmnet://localhost/Pool",
+			"username": "blesniak"
 		}
 	},
 	"apps": {

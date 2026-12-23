@@ -55,6 +55,23 @@ const byKickoff = (a: ScheduleGame, b: ScheduleGame) =>
   kickoffMinutes(a.time) - kickoffMinutes(b.time) ||
   a.away.localeCompare(b.away);
 
+/** How a finished game went for one of its teams, or null before the final. */
+export const resultOf = (game: ScheduleGame, team: string) => {
+  const isHome = game.home === team;
+  const scored = isHome ? game.homeScore : game.awayScore;
+  const allowed = isHome ? game.awayScore : game.homeScore;
+  if (!game.final || scored === null || allowed === null) {
+    return null;
+  }
+  let outcome: "W" | "L" | "T" = "T";
+  if (scored > allowed) {
+    outcome = "W";
+  } else if (scored < allowed) {
+    outcome = "L";
+  }
+  return { outcome, text: `${outcome} ${scored}-${allowed}` };
+};
+
 type ScheduleQuery = Parameters<typeof NFLScheduleLayout.find>[0]["query"];
 
 const findGames = async (query: ScheduleQuery): Promise<ScheduleGame[]> => {

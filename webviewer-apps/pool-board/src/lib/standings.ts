@@ -266,3 +266,23 @@ export const seedConference = ({
 /** ".750", "1.000", ".000" — the way standings print a percentage. */
 export const formatPct = (pct: number) =>
   pct.toFixed(3).replace(/^0(?=\.)/u, "");
+
+/** "10-4", or "10-4-1" with a tie. */
+export const formatRecord = ({ wins, losses, ties }: StandingRow): string =>
+  [wins, losses, ...(ties > 0 ? [ties] : [])].join("-");
+
+/** One team's standings row and division, or undefined if it is not listed. */
+export const findTeamStanding = (
+  conferences: ConferenceStandings[],
+  team: string
+): { division: string; row: StandingRow } | undefined => {
+  for (const { divisions } of conferences) {
+    for (const { division, rows } of divisions) {
+      const row = rows.find((item) => item.team === team);
+      if (row) {
+        return { division, row };
+      }
+    }
+  }
+  return undefined;
+};

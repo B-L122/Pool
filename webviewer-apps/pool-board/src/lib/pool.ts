@@ -50,15 +50,19 @@ export interface Square {
   homeDigits: number[];
 }
 
+/** A week's drawn numbers as stored, each null until drawn. */
+export interface DrawnNumbers {
+  away: (number | null)[];
+  home: (number | null)[];
+}
+
 /**
  * One week's header numbers from the WeekNumbers table. `home` runs across the
  * top (columns 1-10) and `away` down the side (rows 1-10), matching the board's
  * team labels.
  */
-export interface WeekNumbers {
+export interface WeekNumbers extends DrawnNumbers {
   week: number;
-  home: number[];
-  away: number[];
 }
 
 export type ScoreField = "halfAway" | "halfHome" | "finalAway" | "finalHome";
@@ -147,12 +151,6 @@ export const entrantCell = (
   row: Math.floor((position - 1) / side),
 });
 
-/** A week's drawn numbers as stored, each null until drawn. */
-export interface DrawnNumbers {
-  away: (number | null)[];
-  home: (number | null)[];
-}
-
 const drawn = (digit: number | null | undefined): number[] =>
   digit === null || digit === undefined ? [] : [digit];
 
@@ -206,7 +204,9 @@ const mostCommon = (values: number[]): number | undefined => {
   return best;
 };
 
-const isEveryDigitOnce = (digits: (number | null | undefined)[]): boolean =>
+const isEveryDigitOnce = (
+  digits: (number | null | undefined)[]
+): digits is number[] =>
   digits.length === DIGIT_BASE &&
   new Set(digits).size === DIGIT_BASE &&
   digits.every(
@@ -239,11 +239,51 @@ export const boardAxes = (squares: Square[]): BoardAxes => {
   const columns = columnDigits.map(mostCommon);
   const rows = rowDigits.map(mostCommon);
   return {
-    columns: eachAlone(
-      isEveryDigitOnce(columns) ? (columns as number[]) : IN_ORDER
-    ),
-    rows: eachAlone(isEveryDigitOnce(rows) ? (rows as number[]) : IN_ORDER),
+    columns: eachAlone(isEveryDigitOnce(columns) ? columns : IN_ORDER),
+    rows: eachAlone(isEveryDigitOnce(rows) ? rows : IN_ORDER),
   };
+};
+
+/** What is wrong with one team's ten numbers for a week. */
+export interface DigitProblem {
+  side: "away" | "home";
+  /** Digits 0-9 entered more than once. */
+  repeated: number[];
+  /** Digits 0-9 not entered at all; all ten when the side is blank. */
+  missing: number[];
+  /** Entries that are not a single digit, such as 12. */
+  invalid: number[];
+}
+
+/**
+ * The teams whose numbers for a week are not each digit 0-9 exactly once, so
+ * the board can say so. A week with nothing entered yet has no problems.
+ */
+export const digitProblems = (
+  numbers: DrawnNumbers | undefined
+): DigitProblem[] => {
+  if (
+    !numbers ||
+    [...numbers.away, ...numbers.home].every((digit) => digit === null)
+  ) {
+    return [];
+  }
+  const problems: DigitProblem[] = [];
+  for (const side of ["home", "away"] as const) {
+    const digits = numbers[side];
+    if (!isEveryDigitOnce(digits)) {
+      const entered = digits.filter((digit) => digit !== null);
+      problems.push({
+        invalid: entered.filter((digit) => !IN_ORDER.includes(digit)),
+        missing: IN_ORDER.filter((digit) => !entered.includes(digit)),
+        repeated: IN_ORDER.filter(
+          (digit) => entered.filter((item) => item === digit).length > 1
+        ),
+        side,
+      });
+    }
+  }
+  return problems;
 };
 
 /** Splits ten drawn digits into `side` headers of equal size. */

@@ -1,14 +1,17 @@
 import { useState } from "react";
 
+import { TeamOptions } from "@/components/team-options";
 import { formatGameDate } from "@/lib/pool";
 import type { ScheduleGame } from "@/lib/schedule";
 import {
   formatKickoff,
+  resultOf,
   useScheduleWeeks,
   useTeamSchedule,
   useWeekSchedule,
 } from "@/lib/schedule";
 import type { ConferenceStandings } from "@/lib/standings";
+import { findTeamStanding, formatRecord } from "@/lib/standings";
 import { cn } from "@/lib/utils";
 
 type Mode = "week" | "team";
@@ -240,22 +243,6 @@ const WeekSchedule = () => {
   );
 };
 
-const resultOf = (game: ScheduleGame, team: string) => {
-  const isHome = game.home === team;
-  const scored = isHome ? game.homeScore : game.awayScore;
-  const allowed = isHome ? game.awayScore : game.homeScore;
-  if (!game.final || scored === null || allowed === null) {
-    return null;
-  }
-  let outcome: "W" | "L" | "T" = "T";
-  if (scored > allowed) {
-    outcome = "W";
-  } else if (scored < allowed) {
-    outcome = "L";
-  }
-  return { outcome, text: `${outcome} ${scored}-${allowed}` };
-};
-
 const RESULT_TONE = {
   L: "text-pool-half",
   T: "text-pool-muted",
@@ -299,13 +286,7 @@ const TeamSchedule = ({
   const [team, setTeam] = useState("");
   const games = useTeamSchedule(team);
 
-  const division = conferences
-    .flatMap((conference) => conference.divisions)
-    .find((item) => item.rows.some((row) => row.team === team));
-  const row = division?.rows.find((item) => item.team === team);
-  const record = row
-    ? [row.wins, row.losses, ...(row.ties > 0 ? [row.ties] : [])].join("-")
-    : "";
+  const standing = findTeamStanding(conferences, team);
 
   return (
     <div className="flex flex-col gap-3">
@@ -318,28 +299,15 @@ const TeamSchedule = ({
             value={team}
           >
             <option value="">Pick a team</option>
-            {conferences.flatMap((conference) =>
-              conference.divisions.map((item) => (
-                <optgroup key={item.division} label={item.division}>
-                  {item.rows
-                    .map((teamRow) => teamRow.team)
-                    .toSorted((a, b) => a.localeCompare(b))
-                    .map((name) => (
-                      <option key={name} value={name}>
-                        {name}
-                      </option>
-                    ))}
-                </optgroup>
-              ))
-            )}
+            <TeamOptions conferences={conferences} />
           </select>
         </label>
-        {row && division ? (
+        {standing ? (
           <p className="text-sm">
             <span className="font-semibold">{team}</span>
             <span className="text-pool-muted">
               {" "}
-              · {record} · {division.division}
+              · {formatRecord(standing.row)} · {standing.division}
             </span>
           </p>
         ) : null}

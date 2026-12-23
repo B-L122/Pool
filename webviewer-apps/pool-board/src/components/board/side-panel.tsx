@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 const LEADERBOARD_SIZE = 8;
 
-const Panel = ({
+export const Panel = ({
   title,
   children,
 }: {
