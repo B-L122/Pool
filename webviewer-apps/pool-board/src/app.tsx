@@ -1,6 +1,4 @@
-import { globalSettings } from "@adk/fmdapi";
-import { useNavigate } from "@tanstack/react-router";
-import { ListOrdered, RefreshCw, Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { DigitWarning } from "@/components/board/digit-warning";
@@ -13,8 +11,11 @@ import {
   WinnersPanel,
 } from "@/components/board/side-panel";
 import { SquaresGrid } from "@/components/board/squares-grid";
-import { TeamNewsPicker, TeamPanel } from "@/components/board/team-panel";
 import { WeekStrip } from "@/components/board/week-strip";
+import {
+  UpdateScoresButton,
+  UpdateScoresResult,
+} from "@/components/update-scores";
 import type { Entrant, Game, Pool, ScoreField } from "@/lib/pool";
 import {
   boardSide,
@@ -37,12 +38,6 @@ import {
   useSelectPool,
   useUpdateScores,
 } from "@/lib/pool-data";
-
-// The layout ADK created for this app holds one web viewer, and it is named
-// `web`. FileMaker returns every fmFetch callback to the viewer object of this
-// name, so the two spellings are one setting in two places: change this alone
-// and the app still renders but loses every request it makes.
-globalSettings.setWebViewerName("web");
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Something went wrong.";
@@ -87,71 +82,6 @@ const PoolHeader = ({
   </header>
 );
 
-const UpdateScoresButton = ({
-  onClick,
-  pending,
-}: {
-  onClick: () => void;
-  pending: boolean;
-}) => (
-  <button
-    className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm disabled:opacity-60"
-    disabled={pending}
-    onClick={onClick}
-    type="button"
-  >
-    <RefreshCw
-      aria-hidden
-      className={pending ? "size-3.5 animate-spin" : "size-3.5"}
-    />
-    {pending ? "Updating…" : "Update Scores"}
-  </button>
-);
-
-const StandingsButton = () => {
-  const navigate = useNavigate();
-  return (
-    <button
-      className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
-      onClick={() => navigate({ to: "/standings" })}
-      type="button"
-    >
-      <ListOrdered aria-hidden className="size-3.5" />
-      Standings
-    </button>
-  );
-};
-
-const UpdateScoresMessage = ({
-  ok,
-  message,
-  onClose,
-}: {
-  ok: boolean;
-  message: string;
-  onClose: () => void;
-}) => (
-  <div
-    className={
-      ok
-        ? "border-pool-line flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm"
-        : "border-destructive/50 text-destructive flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm"
-    }
-    role={ok ? "status" : "alert"}
-  >
-    {/* FileMaker separates the result's lines with carriage returns. */}
-    <p className="whitespace-pre-line">{message.replaceAll("\r", "\n")}</p>
-    <button
-      aria-label="Close"
-      className="text-pool-muted hover:text-pool-text"
-      onClick={onClose}
-      type="button"
-    >
-      <X aria-hidden className="size-4" />
-    </button>
-  </div>
-);
-
 const Board = ({ data, pool, picker }: BoardProps) => {
   const { entrants, squares, weekNumbers } = data;
   // A "Final" pool shows final scores only; halftime is hidden everywhere.
@@ -164,7 +94,6 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   const [selectedEntrantId, setSelectedEntrantId] = useState<
     number | undefined
   >();
-  const [selectedTeam, setSelectedTeam] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const saveScore = useSaveScore(pool.id);
   const updateScores = useUpdateScores();
@@ -271,28 +200,10 @@ const Board = ({ data, pool, picker }: BoardProps) => {
             value={searchTerm}
           />
         </label>
-        <TeamNewsPicker onSelect={setSelectedTeam} team={selectedTeam} />
-        <UpdateScoresButton
-          onClick={() => updateScores.mutate()}
-          pending={updateScores.isPending}
-        />
-        <StandingsButton />
+        <UpdateScoresButton update={updateScores} />
       </PoolHeader>
 
-      {updateScores.isSuccess ? (
-        <UpdateScoresMessage
-          message={updateScores.data.message}
-          ok={updateScores.data.ok}
-          onClose={() => updateScores.reset()}
-        />
-      ) : null}
-      {updateScores.isError ? (
-        <UpdateScoresMessage
-          message={`Scores were not updated: ${errorMessage(updateScores.error)}`}
-          ok={false}
-          onClose={() => updateScores.reset()}
-        />
-      ) : null}
+      <UpdateScoresResult update={updateScores} />
 
       <WeekStrip games={games} onSelect={selectGame} selectedId={game.id} />
 
@@ -305,12 +216,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
         </p>
       ) : null}
 
-      <Scoreboard
-        game={game}
-        onSave={onSaveScore}
-        onSelectTeam={setSelectedTeam}
-        showHalf={showHalf}
-      />
+      <Scoreboard game={game} onSave={onSaveScore} showHalf={showHalf} />
 
       <DigitWarning game={game} problems={digitProblems(drawnNumbers)} />
 
@@ -327,13 +233,6 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           winners={winners}
         />
         <aside className="flex flex-col gap-3">
-          {selectedTeam === "" ? null : (
-            <TeamPanel
-              key={selectedTeam}
-              onClose={() => setSelectedTeam("")}
-              team={selectedTeam}
-            />
-          )}
           <WinnersPanel
             entrantsById={entrantsById}
             game={game}

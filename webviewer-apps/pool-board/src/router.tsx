@@ -1,4 +1,4 @@
-import { fmFetch } from "@adk/fmdapi";
+import { fmFetch, globalSettings } from "@adk/fmdapi";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -12,6 +12,13 @@ import { z } from "zod/v4";
 import App from "./app";
 import { QueryDemoPage } from "./routes/query-demo";
 import { StandingsPage } from "./routes/standings";
+
+// Both layouts that show this app, pool-board and NFL Standings and News, hold
+// one web viewer, and it is named `web`. FileMaker returns every fmFetch
+// callback to the viewer object of this name, so the spellings are one setting
+// in several places: change this alone and the app still renders but loses
+// every request it makes.
+globalSettings.setWebViewerName("web");
 
 const RootLayout = () => (
   <div className="bg-background text-foreground min-h-screen">
@@ -100,7 +107,11 @@ const getInitialProps = async () => {
 export const createAppRouter = async (queryClient: QueryClient) => {
   const initialProps = await getInitialProps();
 
-  const initialRoute = initialProps?.initialRoute ?? "/";
+  // The NFL Standings and News layout runs this same app. Its web viewer's
+  // calculation adds data-route="/standings" to the <html> tag in index.html,
+  // so keep that tag spelled `<html lang="en">`.
+  const initialRoute =
+    initialProps?.initialRoute ?? document.documentElement.dataset.route ?? "/";
   console.log("[router:init] initial route", { initialRoute });
 
   return createRouter({

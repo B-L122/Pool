@@ -1,8 +1,12 @@
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 
 import { ScheduleView } from "@/components/standings/schedule-view";
+import { TeamNewsPicker, TeamPanel } from "@/components/standings/team-panel";
+import {
+  UpdateScoresButton,
+  UpdateScoresResult,
+} from "@/components/update-scores";
+import { useUpdateScores } from "@/lib/pool-data";
 import type {
   ConferenceStandings,
   DivisionStandings,
@@ -263,13 +267,23 @@ const StandingsBody = ({ view }: { view: View }) => {
   );
 };
 
-/** NFL standings by conference and division, from NFL Schedule's final games. */
+/**
+ * NFL standings and schedule from NFL Schedule's games, with each team's news.
+ * The NFL Standings and News layout opens the app on this page.
+ */
 export const StandingsPage = () => {
-  const navigate = useNavigate();
   const [view, setView] = useState<View>("division");
+  const [team, setTeam] = useState("");
+  const updateScores = useUpdateScores();
   return (
     <main className="bg-pool-bg text-pool-text min-h-screen px-3 py-4 sm:px-5">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4">
+      <div
+        className={cn(
+          "mx-auto flex w-full flex-col gap-4",
+          // The news panel takes 18rem, so give it back to the tables.
+          team === "" ? "max-w-7xl" : "max-w-[99rem]"
+        )}
+      >
         <header className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-lg font-semibold tracking-tight">
             {view === "schedule" ? "NFL Schedule" : "NFL Standings"}
@@ -296,17 +310,21 @@ export const StandingsPage = () => {
                 </button>
               ))}
             </fieldset>
-            <button
-              className="border-pool-line hover:border-pool-match flex h-8 items-center gap-1 rounded-md border px-2.5 text-sm"
-              onClick={() => navigate({ to: "/" })}
-              type="button"
-            >
-              <ArrowLeft aria-hidden className="size-3.5" />
-              Back to board
-            </button>
+            <TeamNewsPicker onSelect={setTeam} team={team} />
+            <UpdateScoresButton update={updateScores} />
           </div>
         </header>
-        <StandingsBody view={view} />
+        <UpdateScoresResult update={updateScores} />
+        {team === "" ? (
+          <StandingsBody view={view} />
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="flex min-w-0 flex-col gap-4 max-lg:order-last [&_td]:px-1 [&_th]:px-1">
+              <StandingsBody view={view} />
+            </div>
+            <TeamPanel key={team} onClose={() => setTeam("")} team={team} />
+          </div>
+        )}
       </div>
     </main>
   );
