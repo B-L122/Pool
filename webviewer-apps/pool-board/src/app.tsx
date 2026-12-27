@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DigitWarning } from "@/components/board/digit-warning";
 import { PayoutsTable } from "@/components/board/payouts-table";
 import { PoolPicker } from "@/components/board/pool-picker";
+import { PrintButton, PrintSheet } from "@/components/board/print-sheet";
 import { Scoreboard } from "@/components/board/scoreboard";
 import {
   EntrantPanel,
@@ -160,6 +161,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
   // Names stay where their Entrant ID puts them; the header digits move, and
   // come from the WeekNumbers table when the week has a row there.
   const drawnNumbers = weekNumbers.find((item) => item.week === game.week);
+  const problems = digitProblems(drawnNumbers);
   const axes = weekAxes(drawnNumbers, gameSquares, side);
   const selectedEntrant: Entrant | undefined =
     selectedEntrantId === undefined
@@ -201,6 +203,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
           />
         </label>
         <UpdateScoresButton update={updateScores} />
+        <PrintButton />
       </PoolHeader>
 
       <UpdateScoresResult update={updateScores} />
@@ -218,7 +221,7 @@ const Board = ({ data, pool, picker }: BoardProps) => {
 
       <Scoreboard game={game} onSave={onSaveScore} showHalf={showHalf} />
 
-      <DigitWarning game={game} problems={digitProblems(drawnNumbers)} />
+      <DigitWarning game={game} problems={problems} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <SquaresGrid
@@ -264,6 +267,19 @@ const Board = ({ data, pool, picker }: BoardProps) => {
         seasonWon={seasonWon}
         selectedGameId={game.id}
         summary={payouts}
+      />
+
+      <PrintSheet
+        axes={axes}
+        entrantsById={entrantsById}
+        game={game}
+        hasDigitProblems={problems.length > 0}
+        payouts={payouts}
+        pool={pool}
+        showHalf={showHalf}
+        side={side}
+        squares={gameSquares}
+        winners={winners}
       />
 
       <footer className="text-pool-muted flex flex-wrap gap-4 text-xs">

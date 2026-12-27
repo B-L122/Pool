@@ -1,5 +1,5 @@
 import type { BoardAxes, Entrant, Game, GameWinners, Square } from "@/lib/pool";
-import { cellPosition, digitsLabel, teamNickname } from "@/lib/pool";
+import { cellPosition, digitsLabel, isOpenBox, teamNickname } from "@/lib/pool";
 import { cn } from "@/lib/utils";
 
 interface SquaresGridProps {
@@ -21,7 +21,11 @@ const GRID_COLUMNS: Record<number, string> = {
   5: "grid-cols-[2.25rem_repeat(5,minmax(0,1fr))]",
 };
 
-const cellTone = (isHalf: boolean, isFinal: boolean): string => {
+const cellTone = (
+  isHalf: boolean,
+  isFinal: boolean,
+  isOpen: boolean
+): string => {
   if (isHalf && isFinal) {
     return "border-pool-final text-pool-final-ink bg-[linear-gradient(135deg,var(--pool-half)_50%,var(--pool-final)_50%)]";
   }
@@ -30,6 +34,9 @@ const cellTone = (isHalf: boolean, isFinal: boolean): string => {
   }
   if (isHalf) {
     return "border-pool-half bg-pool-half text-pool-half-ink";
+  }
+  if (isOpen) {
+    return "border-pool-line bg-pool-surface text-pool-open hover:border-pool-muted hover:bg-pool-surface-2";
   }
   return "border-pool-line bg-pool-surface text-pool-text/85 hover:border-pool-muted hover:bg-pool-surface-2";
 };
@@ -117,8 +124,11 @@ export const SquaresGrid = ({
                     />
                   );
                 }
-                const name =
-                  entrantsById.get(square.entrantId)?.name ?? "Unassigned";
+                const entrantName = entrantsById.get(square.entrantId)?.name;
+                const name = entrantName ?? "Unassigned";
+                // Sold squares stand out from the open "Box 12" ones.
+                const isSold =
+                  entrantName !== undefined && !isOpenBox(entrantName);
                 const isHalf = winners.half?.id === square.id;
                 const isFinal = winners.final?.id === square.id;
                 const isMatch =
@@ -130,9 +140,10 @@ export const SquaresGrid = ({
                     aria-pressed={isSelected}
                     key={column}
                     className={cn(
-                      "flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center leading-tight font-medium break-words transition",
+                      "flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-0.5 text-center leading-tight break-words transition",
                       isSmall ? "h-20 text-sm" : "h-11 text-[10px]",
-                      cellTone(isHalf, isFinal),
+                      isSold ? "font-bold" : "font-normal",
+                      cellTone(isHalf, isFinal, isOpenBox(entrantName)),
                       isMatch && "ring-pool-match ring-2",
                       isSelected && "ring-pool-text ring-2"
                     )}

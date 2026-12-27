@@ -166,6 +166,8 @@
   --pool-final: oklch(0.8 0.17 135);
   --pool-final-ink: oklch(0.25 0.07 135);
   --pool-match: oklch(0.74 0.13 250);
+  /* The text of unsold "Box 12" squares, on screen and on paper. */
+  --pool-open: #b3b3b3;
 }
 
 /* ---- Map tokens into the Tailwind theme ----
@@ -224,6 +226,7 @@
   --color-pool-final: var(--pool-final);
   --color-pool-final-ink: var(--pool-final-ink);
   --color-pool-match: var(--pool-match);
+  --color-pool-open: var(--pool-open);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -250,5 +253,24 @@
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv01", "ss01";
     letter-spacing: -0.01em;
+  }
+}
+
+/* ---- Printing the board ----
+ * PrintSheet replaces the dark on-screen app on paper. Pages without a sheet
+ * (the standings) still print as they look.
+ */
+@media print {
+  body:has(> .print-sheet) {
+    background: white;
+  }
+
+  body:has(> .print-sheet) > #root {
+    display: none;
+  }
+
+  .print-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
