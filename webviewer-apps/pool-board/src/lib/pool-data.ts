@@ -306,6 +306,10 @@ const loadPool = async (poolId: string): Promise<PoolData> => {
     halfHome: toNumberOrNull(fieldData.Score_HalfHome),
     home: String(fieldData.Team_Home ?? ""),
     id: Number(fieldData.ID),
+    q1Away: toNumberOrNull(fieldData.Score_Q1Away),
+    q1Home: toNumberOrNull(fieldData.Score_Q1Home),
+    q3Away: toNumberOrNull(fieldData.Score_Q3Away),
+    q3Home: toNumberOrNull(fieldData.Score_Q3Home),
     recordId: Number(recordId),
     week: Number(fieldData.Week),
   }));
@@ -403,6 +407,10 @@ const SCORE_FIELD_NAMES = {
   finalHome: "Score_FinalHome",
   halfAway: "Score_HalfAway",
   halfHome: "Score_HalfHome",
+  q1Away: "Score_Q1Away",
+  q1Home: "Score_Q1Home",
+  q3Away: "Score_Q3Away",
+  q3Home: "Score_Q3Home",
 } as const satisfies Record<ScoreField, string>;
 
 interface SaveScoreInput {

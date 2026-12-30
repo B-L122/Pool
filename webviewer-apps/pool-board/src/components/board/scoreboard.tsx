@@ -37,7 +37,7 @@ const ScoreBox = ({ label, value, onCommit }: ScoreBoxProps) => {
       </span>
       <input
         className={cn(
-          "bg-pool-digit border-pool-line text-pool-text h-12 w-16 rounded-md border text-center font-mono text-3xl font-semibold tabular-nums outline-none",
+          "bg-pool-digit border-pool-line text-pool-text h-12 w-14 rounded-md border text-center font-mono text-3xl font-semibold tabular-nums outline-none xl:w-16",
           "focus:border-pool-match placeholder:text-pool-line"
         )}
         inputMode="numeric"
@@ -63,6 +63,26 @@ const ScoreBox = ({ label, value, onCommit }: ScoreBoxProps) => {
   );
 };
 
+interface ScoreColumn {
+  label: string;
+  away: ScoreField;
+  home: ScoreField;
+}
+
+const FINAL_COLUMN: ScoreColumn = {
+  away: "finalAway",
+  home: "finalHome",
+  label: "Final",
+};
+
+/** Every score box, in game order. */
+const ALL_COLUMNS: ScoreColumn[] = [
+  { away: "q1Away", home: "q1Home", label: "1st Qtr" },
+  { away: "halfAway", home: "halfHome", label: "Half" },
+  { away: "q3Away", home: "q3Home", label: "3rd Qtr" },
+  FINAL_COLUMN,
+];
+
 interface TeamScoresProps {
   game: Game;
   side: "away" | "home";
@@ -71,13 +91,15 @@ interface TeamScoresProps {
 }
 
 const TeamScores = ({ game, side, onSave, showHalf }: TeamScoresProps) => {
-  const halfField: ScoreField = side === "away" ? "halfAway" : "halfHome";
-  const finalField: ScoreField = side === "away" ? "finalAway" : "finalHome";
+  const boxes = (showHalf ? ALL_COLUMNS : [FINAL_COLUMN]).map((column) => ({
+    field: column[side],
+    label: column.label,
+  }));
   const team = side === "away" ? game.away : game.home;
   return (
     <div
       className={cn(
-        "flex items-end gap-3",
+        "flex flex-wrap items-end gap-3",
         side === "home" && "flex-row-reverse text-right"
       )}
     >
@@ -90,20 +112,14 @@ const TeamScores = ({ game, side, onSave, showHalf }: TeamScoresProps) => {
         </div>
       </div>
       <div className="flex gap-2">
-        {showHalf ? (
+        {boxes.map(({ field, label }) => (
           <ScoreBox
-            key={`${game.id}-${halfField}-${game[halfField]}`}
-            label="Half"
-            onCommit={(value) => onSave(halfField, value)}
-            value={game[halfField]}
+            key={`${game.id}-${field}-${game[field]}`}
+            label={label}
+            onCommit={(value) => onSave(field, value)}
+            value={game[field]}
           />
-        ) : null}
-        <ScoreBox
-          key={`${game.id}-${finalField}-${game[finalField]}`}
-          label="Final"
-          onCommit={(value) => onSave(finalField, value)}
-          value={game[finalField]}
-        />
+        ))}
       </div>
     </div>
   );
@@ -119,7 +135,7 @@ interface ScoreboardProps {
 export const Scoreboard = ({ game, onSave, showHalf }: ScoreboardProps) => (
   <section
     aria-label={`Week ${game.week} scores`}
-    className="border-pool-line bg-pool-surface grid grid-cols-1 items-end gap-4 rounded-xl border p-4 md:grid-cols-[1fr_auto_1fr]"
+    className="border-pool-line bg-pool-surface grid grid-cols-1 items-end gap-4 rounded-xl border p-4 lg:grid-cols-[1fr_auto_1fr]"
   >
     <TeamScores game={game} onSave={onSave} showHalf={showHalf} side="away" />
     <div className="text-pool-muted pb-3 text-center text-xs">

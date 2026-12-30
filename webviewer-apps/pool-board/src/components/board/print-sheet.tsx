@@ -193,8 +193,15 @@ const PrintPayouts = ({
   selectedGameId: number;
   summary: PayoutSummary;
 }) => {
-  const { carryover, finalAmount, halfAmount, paid, paysHalf, remaining } =
-    summary;
+  const {
+    carryover,
+    finalAmount,
+    halfAmount,
+    paid,
+    paysHalf,
+    remaining,
+    superbowl,
+  } = summary;
   return (
     <section>
       <div className="mb-0.5 flex items-baseline justify-between">
@@ -265,6 +272,9 @@ const PrintPayouts = ({
           {carryover > 0
             ? ` (includes ${formatMoney(carryover)} carryover)`
             : ""}
+          {superbowl === undefined ? null : (
+            <strong className="ml-4">Superbowl {formatMoney(superbowl)}</strong>
+          )}
         </span>
         <strong>Paid to date {formatMoney(paid)}</strong>
       </p>
@@ -311,8 +321,10 @@ export const PrintSheet = ({
         <p className="text-right text-[11px]">
           {showHalf ? (
             <>
-              Half {scoreLabel(game.halfAway, game.halfHome)}
+              1st Qtr {scoreLabel(game.q1Away, game.q1Home)} · Half{" "}
+              {scoreLabel(game.halfAway, game.halfHome)}
               <br />
+              3rd Qtr {scoreLabel(game.q3Away, game.q3Home)} ·{" "}
             </>
           ) : null}
           Final {scoreLabel(game.finalAway, game.finalHome)}

@@ -29,8 +29,13 @@ export interface Game {
   date: string;
   away: string;
   home: string;
+  /** Every score is the running score at that point, not one quarter's points. */
+  q1Away: number | null;
+  q1Home: number | null;
   halfAway: number | null;
   halfHome: number | null;
+  q3Away: number | null;
+  q3Home: number | null;
   finalAway: number | null;
   finalHome: number | null;
 }
@@ -65,7 +70,15 @@ export interface WeekNumbers extends DrawnNumbers {
   week: number;
 }
 
-export type ScoreField = "halfAway" | "halfHome" | "finalAway" | "finalHome";
+export type ScoreField =
+  | "q1Away"
+  | "q1Home"
+  | "halfAway"
+  | "halfHome"
+  | "q3Away"
+  | "q3Home"
+  | "finalAway"
+  | "finalHome";
 
 export type GameStatus = "final" | "half" | "upcoming";
 
@@ -488,13 +501,17 @@ export const paysHalf = (pool: Pool): boolean =>
   /\bha(?:lf|ft)\b/iu.test(pool.payoutType);
 
 /**
- * A game as a Final pool sees it: halftime scores dropped, so no halftime
- * winner, halftime-only status or halftime win shows anywhere on the board.
+ * A game as a Final pool sees it: quarter and halftime scores dropped, so no
+ * halftime winner, halftime-only status or halftime win shows anywhere on the board.
  */
 export const finalOnly = (game: Game): Game => ({
   ...game,
   halfAway: null,
   halfHome: null,
+  q1Away: null,
+  q1Home: null,
+  q3Away: null,
+  q3Home: null,
 });
 
 /** A Half/Final pool pays both prizes; a Final pool pays the final only. */
@@ -555,6 +572,11 @@ export interface PayoutSummary {
   remaining: number;
   /** Box-final pots riding on the next final that gets a score. */
   carryover: number;
+  /**
+   * The Superbowl payout: the pool total less every weekly payout, paid and
+   * still to pay. Undefined when the pool has no cost per square.
+   */
+  superbowl: number | undefined;
 }
 
 const payoutLine = (
@@ -658,13 +680,21 @@ export const buildPayouts = (
     paid += total;
     return { final, game, half, total };
   });
+  const stillToPay = remaining + carryover;
+  // The same sum as the Pool Total field in FileMaker.
+  const poolTotal =
+    pool.costPerSquare === null
+      ? undefined
+      : pool.costPerSquare * pool.totalSquares;
   return {
     carryover,
     finalAmount,
     halfAmount,
     paid,
     paysHalf: halfPaid,
-    remaining: remaining + carryover,
+    remaining: stillToPay,
+    superbowl:
+      poolTotal === undefined ? undefined : poolTotal - paid - stillToPay,
     weeks,
   };
 };

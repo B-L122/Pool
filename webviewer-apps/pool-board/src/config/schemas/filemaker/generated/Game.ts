@@ -7,16 +7,20 @@ import { z } from "zod/v4";
 // @generated
 // prettier-ignore
 export const ZGame = z.object({
+    "ID_Pool": z.string(),
     "ID": z.union([z.string(), z.number()]),
     "Week": z.union([z.string(), z.number()]),
     "GameDate": z.string(),
     "Team_Away": z.string(),
     "Team_Home": z.string(),
+    "Score_Q1Away": z.union([z.string(), z.number()]),
+    "Score_Q1Home": z.union([z.string(), z.number()]),
     "Score_HalfAway": z.union([z.string(), z.number()]),
     "Score_HalfHome": z.union([z.string(), z.number()]),
+    "Score_Q3Away": z.union([z.string(), z.number()]),
+    "Score_Q3Home": z.union([z.string(), z.number()]),
     "Score_FinalAway": z.union([z.string(), z.number()]),
     "Score_FinalHome": z.union([z.string(), z.number()]),
-    "ID_Pool": z.string(),
   });
 
 export type TGame = z.infer<typeof ZGame>;

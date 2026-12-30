@@ -117,6 +117,7 @@ export const PayoutsTable = ({
     paid,
     remaining,
     carryover,
+    superbowl,
   } = summary;
   const rule = paysHalf
     ? `Half/Final · ${formatMoney(halfAmount)} half, ${formatMoney(finalAmount)} final`
@@ -218,6 +219,11 @@ export const PayoutsTable = ({
                 {carryover > 0
                   ? ` · ${formatMoney(carryover)} carryover riding`
                   : null}
+                {superbowl === undefined ? null : (
+                  <span className="text-pool-text ml-4 font-semibold">
+                    Superbowl {formatMoney(superbowl)}
+                  </span>
+                )}
                 <span className="text-pool-text float-right font-semibold">
                   Paid to date
                 </span>

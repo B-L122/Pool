@@ -85,7 +85,7 @@ const PoolHeader = ({
 
 const Board = ({ data, pool, picker }: BoardProps) => {
   const { entrants, squares, weekNumbers } = data;
-  // A "Final" pool shows final scores only; halftime is hidden everywhere.
+  // A "Final" pool shows final scores only; quarters and halftime are hidden.
   const showHalf = paysHalf(pool);
   const games = useMemo(
     () => (showHalf ? data.games : data.games.map(finalOnly)),
